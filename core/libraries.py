@@ -19,7 +19,7 @@ from .games import METADATA_KEYS, clean_rom_name, safe_name
 
 log = logging.getLogger("neosd.libraries")
 STORE_NAMES = {"steam": "Steam", "gog": "GOG", "epic": "Epic Games", "folder": "Pasta", "retrobat": "RetroBat"}
-ALLOWED_URI = ("steam://", "com.epicgames.launcher://")
+ALLOWED_URI = ("steam://", "com.epicgames.launcher://", "goggalaxy://")
 STEAM_SKIP_IDS = {"228980"}  # Steamworks Common Redistributables
 STEAM_SKIP_NAMES = re.compile(r"^(proton\b|steam linux runtime|steamworks)", re.I)
 EXE_SKIP = re.compile(r"(unins|uninst|setup|install|redist|vcredist|vc_redist|dxsetup|dotnet|crashhandler|crashreport|"
@@ -182,6 +182,13 @@ class LibraryService:
                 libs.append(os.path.normpath(p))
         return libs
 
+    def programdata(self):
+        return self._programdata if self._programdata is not None else os.environ.get("ProgramData", r"C:\ProgramData")
+
+    def gog(self):
+        from .owned import GogGalaxy
+        return GogGalaxy(self.programdata())
+
     def epic_dir(self):
         pd = self._programdata if self._programdata is not None else os.environ.get("ProgramData", r"C:\ProgramData")
         d = os.path.join(pd, "Epic", "EpicGamesLauncher", "Data", "Manifests")
@@ -192,13 +199,17 @@ class LibraryService:
     def status(self):
         root = self.steam_root()
         gog = self.reg.subkeys("HKLM", self.GOG_KEY)
+        galaxy = self.gog().found()
         epic = self.epic_dir()
+        epic_cat = os.path.isfile(os.path.join(self.programdata(), "Epic", "EpicGamesLauncher", "Data", "Catalog", "catcache.bin"))
         return [
             {"id": "steam", "name": "Steam", "found": bool(root), "detail": root,
-             "hint": f"{len(self.steam_libraries(root))} biblioteca(s)" if root else ""},
-            {"id": "gog", "name": "GOG", "found": bool(gog), "detail": "Registro do Windows" if gog else "",
-             "hint": f"{len(gog)} item(ns) registrado(s)" if gog else ""},
-            {"id": "epic", "name": "Epic Games", "found": bool(epic), "detail": epic, "hint": ""},
+             "hint": f"{len(self.steam_libraries(root))} biblioteca(s) · instalados e não instalados" if root else ""},
+            {"id": "gog", "name": "GOG", "found": bool(gog) or galaxy,
+             "detail": "GOG Galaxy" if galaxy else "Registro do Windows" if gog else "",
+             "hint": "instalados e não instalados" if galaxy else f"{len(gog)} item(ns) registrado(s)" if gog else ""},
+            {"id": "epic", "name": "Epic Games", "found": bool(epic) or epic_cat, "detail": epic,
+             "hint": "instalados e não instalados" if epic_cat else ""},
         ] + self._retrobat_status()
 
     def _retrobat_status(self):
@@ -272,6 +283,118 @@ class LibraryService:
                           "size": fmt_size(m.get("InstallSize")), "cover_src": "", "hero_src": ""})
         return items
 
+    # -- jogos da conta que NÃO estão instalados (core/owned.py)
+    def owned_steam(self, installed_ids):
+        from .owned import steam_owned
+        root = self.steam_root()
+        if not root:
+            return []
+        items = []
+        for a in steam_owned(root):
+            if a["appid"] in installed_ids or a["appid"] in STEAM_SKIP_IDS or STEAM_SKIP_NAMES.search(a["name"]):
+                continue
+            cover, hero = self._steam_art(root, a["appid"])
+            items.append({"store": "steam", "store_id": a["appid"], "name": a["name"], "install_path": "",
+                          "launch_type": "uri", "launch_uri": f"steam://rungameid/{a['appid']}",
+                          "install_uri": f"steam://install/{a['appid']}", "owned": True, "exe_path": "", "size": "",
+                          "cover_src": cover, "hero_src": hero})
+        return items
+
+    def owned_epic(self, installed_ids):
+        from .owned import epic_owned
+        items = []
+        for a in epic_owned(self.programdata()):
+            if a["app"] in installed_ids:
+                continue
+            ident = "%3A".join([a["namespace"], a["id"], a["app"]])
+            items.append({"store": "epic", "store_id": a["app"], "name": a["name"], "install_path": "",
+                          "launch_type": "uri", "exe_path": "", "size": "", "owned": True,
+                          "launch_uri": f"com.epicgames.launcher://apps/{ident}?action=launch&silent=true",
+                          "install_uri": f"com.epicgames.launcher://apps/{ident}?action=install",
+                          "cover_src": "", "hero_src": "", "cover_url": a["cover"], "hero_url": a["hero"],
+                          "developer": a["developer"], "description": a["description"]})
+        return items
+
+    def owned_gog(self, installed_ids):
+        items = []
+        for a in self.gog().owned():
+            if a["id"] in installed_ids:
+                continue
+            if a["installed_path"] and os.path.isdir(a["installed_path"]):  # instalado pelo Galaxy, fora do registro
+                items.append({"store": "gog", "store_id": a["id"], "name": a["name"], "install_path": a["installed_path"],
+                              "launch_type": "uri", "exe_path": "", "size": "",
+                              "launch_uri": f"goggalaxy://openGameView/{a['id']}", "cover_src": "", "hero_src": "",
+                              "cover_url": a["cover"], "hero_url": a["hero"], "developer": a["developer"],
+                              "genre": a["genre"], "release_date": a["release"]})
+                continue
+            items.append({"store": "gog", "store_id": a["id"], "name": a["name"], "install_path": "",
+                          "launch_type": "uri", "exe_path": "", "size": "", "owned": True,
+                          "launch_uri": f"goggalaxy://openGameView/{a['id']}",
+                          "install_uri": f"goggalaxy://openGameView/{a['id']}",
+                          "cover_src": "", "hero_src": "", "cover_url": a["cover"], "hero_url": a["hero"],
+                          "developer": a["developer"], "genre": a["genre"], "release_date": a["release"]})
+        return items
+
+    def scan_owned(self, store, installed=None):
+        """Jogos da conta que não estão instalados (store = steam, epic ou gog)."""
+        if installed is None:
+            installed = {"steam": self.scan_steam, "epic": self.scan_epic, "gog": self.scan_gog}[store]()
+        ids = {str(i["store_id"]) for i in installed}
+        fn = {"steam": self.owned_steam, "epic": self.owned_epic, "gog": self.owned_gog}[store]
+        try:
+            return fn(ids)
+        except Exception:
+            log.exception("jogos não instalados (%s)", store)
+            return []
+
+    def refresh_owned(self):
+        """Instalou ou desinstalou pela loja: atualiza o cadastro (não instalado <-> instalado). -> quantos mudaram."""
+        inst, found = {}, set()
+        for st, fn in (("steam", self.scan_steam), ("epic", self.scan_epic), ("gog", self.scan_gog)):
+            try:
+                got = fn()
+            except Exception:
+                log.exception("atualizar %s", st)
+                continue
+            found.add(st)
+            inst.update({(st, str(i["store_id"])): i for i in got})
+        if not self.steam_root():
+            found.discard("steam")
+        changed = 0
+        gs = self.games
+        with gs.lock:
+            for g in gs.catalog.values():
+                st, sid = g.get("store"), str(g.get("store_id") or "")
+                if st not in found or not sid:
+                    continue
+                it = inst.get((st, sid))
+                if g.get("owned") and it:  # instalou
+                    g.pop("owned", None)
+                    g.update(install_path=it["install_path"], launch_type=it["launch_type"])
+                    if it["launch_type"] == "uri":
+                        g["launch_uri"] = it["launch_uri"]
+                    if it.get("exe_path"):
+                        g["exe_path"] = it["exe_path"]
+                    if it.get("size"):
+                        g["size"] = it["size"]
+                    changed += 1
+                elif (not g.get("owned") and not it and g.get("install_path") and not os.path.isdir(g["install_path"])
+                      and g.get("launch_type") in ("uri", "direct")):  # desinstalou: continua na biblioteca, para instalar
+                    uri = {"steam": f"steam://install/{sid}", "gog": f"goggalaxy://openGameView/{sid}",
+                           "epic": str(g.get("launch_uri", "")).replace("action=launch", "action=install")}[st]
+                    if not uri.startswith(ALLOWED_URI):
+                        continue
+                    g.update(owned=True, install_uri=uri)
+                    if st == "gog":
+                        g.update(launch_type="uri", launch_uri=uri)
+                    changed += 1
+            if changed:
+                from .store import save_json
+                save_json("catalog.json", gs.catalog)
+        if changed:
+            log.info("lojas: %d jogo(s) instalado(s)/desinstalado(s) desde a última vez", changed)
+        return changed
+
     def scan_retrobat(self):
         """Jogos das pastas roms do RetroBat, com nome, sinopse e imagens das gamelist.xml."""
         rb, items = self.retrobat, []
@@ -315,14 +438,22 @@ class LibraryService:
                               "size": "", "cover_src": "", "hero_src": ""})
         return items
 
-    def scan(self, store, folder=None):
+    def scan(self, store, folder=None, owned=True):
+        """owned=True inclui os jogos da conta que não estão instalados (Steam, Epic, GOG)."""
         fn = {"steam": self.scan_steam, "gog": self.scan_gog, "epic": self.scan_epic, "retrobat": self.scan_retrobat}
+
+        def one(st):
+            got = fn[st]()
+            if owned and st in ("steam", "epic", "gog"):
+                got += self.scan_owned(st, got)
+            return got
         if store == "all":
-            items = [i for s in self.status() if s["found"] for i in fn[s["id"]]()]
+            items = [i for s in self.status() if s["found"] for i in one(s["id"])]
         elif store == "folder":
             items = self.scan_folder(folder)
         else:
-            items = fn[store]()
+            items = one(store)
+        items.sort(key=lambda i: bool(i.get("owned")))  # todos os instalados primeiro, depois os para instalar
         for it in items:
             it["already"] = self._known(it)
         return items
@@ -385,6 +516,9 @@ class LibraryService:
                 continue
             name = (it.get("name") or "").strip()
             lt = it.get("launch_type")
+            if it.get("install_uri") and not str(it["install_uri"]).startswith(ALLOWED_URI):
+                skipped += 1
+                continue
             ok = bool(name) and ((lt == "direct" and os.path.exists(it.get("exe_path", "")))
                                  or (lt == "retrobat" and self.retrobat is not None and os.path.exists(it.get("rom_path", ""))
                                      and bool(self.retrobat.system(it.get("rb_system", ""))))
@@ -415,6 +549,13 @@ class LibraryService:
                 entry["launch_uri"] = it["launch_uri"]
                 if it.get("exe_path"):
                     entry["exe_path"] = it["exe_path"]
+                if it.get("owned"):  # da conta, mas não instalado: "Instalar" abre a loja
+                    entry.update(owned=True, install_uri=it.get("install_uri", ""))
+                for k in ("developer", "genre", "release_date", "description"):
+                    if it.get(k):
+                        entry[k] = it[k]
+                if it.get("cover_url") or it.get("hero_url"):  # capas da Epic/GOG: baixadas depois (artfetch)
+                    entry["art_urls"] = {k: it[f"{k}_url"] for k in ("cover", "hero") if it.get(f"{k}_url")}
             else:
                 entry["exe_path"] = it["exe_path"]
             with gs.lock:

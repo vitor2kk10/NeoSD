@@ -6,6 +6,7 @@ Nível e troféus vêm das conquistas que este PC conhece:
   - Steam: cada conquista desbloqueada vira um troféu pela raridade global (como o PlayStation):
       bronze (mais de 50% dos jogadores têm), prata (20-50%), ouro (até 20%); sem raridade = bronze.
     Jogo da Steam com 100% = platina.
+  - GOG: conquistas do GOG Galaxy (galaxy-2.0.db), pela raridade, como a Steam.
   - RetroAchievements: API_GetAchievementsEarnedBetween (todas as conquistas da conta, com os pontos): até 9 pontos =
     bronze, 10-24 = prata, 25 ou mais = ouro. Jogo 100% (API_GetUserCompletionProgress) = platina.
   XP por troféu (valores do PlayStation): bronze 15, prata 30, ouro 90, platina 300.
@@ -50,9 +51,9 @@ def ra_grade(points):
 
 
 class ProfileService:
-    def __init__(self, data_dir, catalog, steam=None, ra=None, now=time.time):
+    def __init__(self, data_dir, catalog, steam=None, ra=None, now=time.time, gog=None):
         self.dir = Path(data_dir)
-        self.catalog, self.steam, self.ra, self.now = catalog, steam, ra, now
+        self.catalog, self.steam, self.ra, self.now, self.gog = catalog, steam, ra, now, gog
         self._lock = threading.RLock()
         self._sync_lock = threading.Lock()
         self.notify = lambda data: None
@@ -120,7 +121,8 @@ class ProfileService:
         with self._lock:
             ps = [self.to_ui(p) for p in self.d["profiles"]]
         return {"profiles": ps, "active": self.d["active"], "ask": bool(self.d["ask"]), "synced": self.d["synced"],
-                "steam": bool(self.steam and self.steam.stats_dir()), "ra": bool(self.ra and self.ra.configured())}
+                "steam": bool(self.steam and self.steam.stats_dir()), "ra": bool(self.ra and self.ra.configured()),
+                "gog": bool(self.gog and self.gog.found())}
 
     def save(self, data):
         """Cria ou edita: {id?, name, avatar?}. avatar = 'neo-…'/'emo-…' (prontos) ou 'file' (foto escolhida)."""
@@ -206,6 +208,11 @@ class ProfileService:
         if not (self.steam and self.steam.stats_dir()):
             return out, plats
         apps = {str(g.get("store_id")) for g in list(self.catalog.values()) if g.get("store") == "steam" and g.get("store_id")}
+        try:  # e todo jogo da Steam com progresso guardado no PC, mesmo fora da biblioteca do NeoSD
+            acc = self.steam.account() or "*"
+            apps |= {f.stem.rsplit("_", 1)[1] for f in Path(self.steam.stats_dir()).glob(f"UserGameStats_{acc}_*.bin")}
+        except Exception:
+            pass
         for appid in apps:
             try:
                 r = self.steam.game(appid, rarity=True)
@@ -219,6 +226,13 @@ class ProfileService:
             if r["total"] and r["unlocked"] == r["total"]:
                 plats.append(f"steam:{appid}")
         return out, plats
+
+    def _gog_items(self):
+        """GOG Galaxy: conquistas feitas (pela raridade, como a Steam) e jogos 100%."""
+        if not (self.gog and self.gog.found()):
+            return {}, []
+        got, plats = self.gog.unlocked_all()
+        return {k: steam_grade(r) for k, r in got.items()}, plats
 
     def _ra_items(self):
         out, plats = {}, []
@@ -249,6 +263,8 @@ class ProfileService:
         try:
             st, sp = self._steam_items()
             rt, rp = self._ra_items()
+            gt, gp = self._gog_items()
+            rt, rp = {**rt, **gt}, rp + gp
             new = 0
             with self._lock:
                 owner = self.d["active"]  # sem perfil ainda: guarda com dono vazio e passa ao primeiro criado

@@ -85,6 +85,8 @@ class GameService:
             if not drive or not discs.command(game.get("disc_system", ""), drive):
                 return None
             return {"disc": discs, "drive": drive, "system": game.get("disc_system", "")}
+        if game.get("owned"):  # da conta, mas não instalado (o botão vira "Instalar")
+            return None
         if game.get("launch_type") == "uri":  # Steam/Epic: abre pelo protocolo da loja; ativo enquanto estiver instalado
             inst = game.get("install_path", "")
             return {"uri": game["launch_uri"]} if game.get("launch_uri") and (not inst or os.path.isdir(inst)) else None
@@ -113,8 +115,12 @@ class GameService:
     def is_active(self, game, mounted=None):
         return self._paths(game, self.mounted() if mounted is None else mounted) is not None
 
+    STORE_LABEL = {"steam": "Steam", "epic": "Epic Games", "gog": "GOG Galaxy"}
+
     def _why_inactive(self, game, mounted):
         name = game.get("name", "")
+        if game.get("owned"):
+            return f"Não instalado. Instale pela {self.STORE_LABEL.get(game.get('store'), 'loja')}."
         if game.get("launch_type") == "uri":
             return f"A pasta de {name} não foi encontrada. O jogo foi desinstalado?"
         if game.get("launch_type") == "disc":
@@ -137,6 +143,16 @@ class GameService:
             game = self.catalog.get(game_id)
         if not game:
             return False, "Jogo não encontrado."
+        if game.get("owned"):  # não instalado: abre a loja na tela de instalar
+            uri = game.get("install_uri", "")
+            start = getattr(os, "startfile", None)
+            if not uri or start is None:
+                return False, self._why_inactive(game, {})
+            try:
+                start(uri)
+            except OSError as e:
+                return False, f"Não consegui abrir a {self.STORE_LABEL.get(game.get('store'), 'loja')}: {e}"
+            return True, f"Abrindo a {self.STORE_LABEL.get(game.get('store'), 'loja')} para instalar {game.get('name', '')}…"
         mounted = self.mounted()
         paths = self._paths(game, mounted)
         if not paths:
@@ -704,6 +720,7 @@ class GameService:
             "sys": sys_k, "sysn": sys_n,
             "discs": len(g.get("disc_set") or []) if g.get("launch_type") == "disc" else 0,
             "disc_n": dhit[1] if dhit else 0,
+            "owned": bool(g.get("owned")),  # da conta, mas não instalado
             "rating": g["rating"] if isinstance(g.get("rating"), (int, float)) else None,
             "has_hero": bool((p := resolve(g.get("hero"))) and p.is_file()),
         }

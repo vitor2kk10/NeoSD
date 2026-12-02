@@ -444,10 +444,20 @@ class Api:
         self._app.set("disc_popup", bool(value))
         return {"ok": True}
 
+    def _gog_id(self, game_id):
+        g = self._svc.catalog.get(game_id) or {}
+        sid = str(g.get("store_id") or "")
+        return sid if g.get("store") == "gog" and sid.isdigit() else None
+
     def achievements_summary(self, game_id):
         g = self._retro(game_id)
         if g:
             return {**self._ra.summary(g), "supported": True}
+        gid = self._gog_id(game_id)
+        if gid:
+            r = self._libs.gog().achievements(gid)
+            return {"ok": r.get("ok", False), "total": r.get("total", 0), "unlocked": r.get("unlocked", 0),
+                    "supported": r.get("ok", False), "source": "gog"}
         appid = self._steam_appid(game_id)
         if not appid:
             return {"ok": False, "supported": False}
@@ -457,9 +467,13 @@ class Api:
         g = self._retro(game_id)
         if g:
             return {**self._ra.game(g, fresh=True), "supported": True, "source": "ra"}
+        gid = self._gog_id(game_id)
+        if gid:
+            return {**self._libs.gog().achievements(gid), "supported": True, "source": "gog"}
         appid = self._steam_appid(game_id)
         if not appid:
-            return {"ok": False, "supported": False, "reason": "Por enquanto, só jogos da Steam e do RetroBat têm conquistas no NeoSD."}
+            return {"ok": False, "supported": False, "reason": "Por enquanto, só jogos da Steam, da GOG e do RetroBat têm "
+                                                                "conquistas no NeoSD (a Epic não deixa ler as conquistas fora do app dela)."}
         return {**self._ach.game(appid), "supported": True, "source": "steam"}
 
     # ---- RetroAchievements: procurar de novo / escolher o jogo à mão ----
@@ -728,7 +742,20 @@ class Api:
 
     def libraries_import(self, items):
         added, skipped = self._libs.import_items(items)
+        if added and any(i.get("art_urls") or i.get("cover_url") for i in items):
+            self._art_fetch()  # capas da Epic e da GOG baixadas em segundo plano
+        if added:
+            self._profiles.sync_soon(5)  # conquistas dos jogos novos entram nos troféus
         return {"ok": True, "added": added, "skipped": skipped}
+
+    def libraries_refresh(self):
+        """Instalou/desinstalou algo pela loja? (chamado ao voltar para o NeoSD; no máximo 1 vez por minuto)."""
+        now = time.time()
+        if now - getattr(self, "_last_refresh", 0) < 60:
+            return {"ok": True, "changed": 0}
+        self._last_refresh = now
+        n = self._libs.refresh_owned()
+        return {"ok": True, "changed": n}
 
     def get_app_state(self):
         sc = self._scraper
@@ -897,7 +924,7 @@ def main():
     overlay = api._overlay = OverlayService(LIBRARY / "achicons", app)
     ra = api._ra = RetroAchievementsService(app, retrobat, LIBRARY)
     from core.profiles import ProfileService
-    profiles = api._profiles = ProfileService(LIBRARY, service.catalog, ach, ra)
+    profiles = api._profiles = ProfileService(LIBRARY, service.catalog, ach, ra, gog=libs.gog())
     profiles.notify = lambda st: api._emit("profilesChanged", st)
     retrobat.on_launch = ra.on_launch
     discs = service.discs = api._discs = DiscService(retrobat, app, log_dir=LIBRARY)
@@ -913,6 +940,22 @@ def main():
 
     def games_changed(msg):
         js(window, f"gamesChanged({json.dumps(msg)})")
+
+    from core.artfetch import fetch_all as fetch_art
+    api._art_fetch = lambda: threading.Thread(target=fetch_art, args=(service,),
+                                              kwargs={"notify": lambda: games_changed(None)}, daemon=True).start()
+
+    def store_watch():  # instalou/desinstalou pela Steam, Epic ou GOG: atualiza sozinho
+        time.sleep(15)
+        api._art_fetch()  # capas que ficaram para trás (sem internet na hora de adicionar)
+        while True:
+            try:
+                n = libs.refresh_owned()
+                if n:
+                    games_changed(f"{n} jogo(s) instalado(s) ou desinstalado(s) pelas lojas")
+            except Exception:
+                logging.getLogger("neosd").exception("atualizar lojas")
+            time.sleep(600)
 
     def on_insert(drive):
         cart = read_cartridge(drive)
@@ -1083,6 +1126,7 @@ def main():
         threading.Thread(target=ach_watch, daemon=True).start()
         updater.start()
         threading.Timer(20, profiles.sync).start()  # troféus que entraram com o NeoSD fechado
+        threading.Thread(target=store_watch, daemon=True, name="stores").start()
         dark_titlebar(window)
         fsguard.start()
         SDMonitor(on_insert, on_remove, on_tick).start()
