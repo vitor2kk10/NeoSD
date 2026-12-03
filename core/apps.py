@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import uuid
+from pathlib import Path
 
 from .icons import icon_for
 from .media import hash_hue
@@ -19,8 +20,9 @@ XBOX_APP = r"shell:AppsFolder\Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.A
 
 
 class AppsService:
-    def __init__(self, libs, env=None, win=None, icons=None):
+    def __init__(self, libs, env=None, win=None, icons=None, companions=None):
         self.libs = libs
+        self.companions = companions or {}  # apps irmãos instaláveis pelo NeoSD (core/companion.py), ex.: PhysicFlix
         self.icons = icons or icon_for
         self.env = os.environ if env is None else env
         self.win = (sys.platform == "win32") if win is None else win
@@ -79,6 +81,10 @@ class AppsService:
         out = [{"id": i, "name": n, "kind": "store", "found": i in found, "hue": h,
                 "icon": self.icons(found[i][2]) if i in found else None}
                for i, n, h in STORES if include_missing or i in found]
+        for cid, comp in self.companions.items():  # sempre aparece: se não estiver instalado, o NeoSD instala
+            inst = comp.installed()
+            out.insert(0, {"id": cid, "name": comp.cfg["name"], "kind": "companion", "found": True, "installed": bool(inst),
+                           "hue": 280, "icon": _asset_uri(f"{cid}.png"), "about": comp.cfg["about"]})
         with self.lock:
             for c in self.custom:
                 out.append({"id": c["id"], "name": c["name"], "kind": "custom", "found": os.path.exists(c["path"]),
@@ -106,7 +112,9 @@ class AppsService:
         return len(self.custom) != n
 
     # ---------- abrir ----------
-    def launch(self, app_id):
+    def launch(self, app_id, console=False):
+        if app_id in self.companions:
+            return self.companions[app_id].launch(console)
         with self.lock:
             custom = next((c for c in self.custom if c["id"] == app_id), None)
         try:
@@ -130,3 +138,20 @@ class AppsService:
             return True, ""
         except Exception as e:
             return False, f"Não consegui abrir: {e}"
+
+
+_ASSET = {}
+
+
+def _asset_uri(name):
+    """Imagem da pasta assets/ como data URI (o ícone do PhysicFlix vai junto com o NeoSD)."""
+    if name in _ASSET:
+        return _ASSET[name]
+    import base64
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+    try:
+        uri = "data:image/png;base64," + base64.b64encode((base / "assets" / name).read_bytes()).decode()
+    except OSError:
+        uri = None
+    _ASSET[name] = uri
+    return uri

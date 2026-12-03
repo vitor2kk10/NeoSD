@@ -197,9 +197,33 @@ class Api:
     def apps_list(self, include_missing=False):
         return self._apps.list(include_missing)
 
-    def apps_launch(self, app_id):
-        ok, msg = self._apps.launch(app_id)
+    def apps_launch(self, app_id, console=False):
+        ok, msg = self._apps.launch(app_id, bool(console))
         return {"ok": ok, "msg": msg}
+
+    # ---- apps irmãos instalados pelo NeoSD (PhysicFlix) ----
+    def companion_status(self, app_id):
+        c = self._apps.companions.get(app_id)
+        return c.status() if c else {"ok": False}
+
+    def companion_check(self, app_id):
+        c = self._apps.companions.get(app_id)
+        if not c:
+            return {"ok": False}
+        threading.Thread(target=c.check, daemon=True).start()
+        return {"ok": True}
+
+    def companion_install(self, app_id):
+        c = self._apps.companions.get(app_id)
+        if not c:
+            return {"ok": False, "msg": "App desconhecido."}
+        ok, msg = c.install()
+        return {"ok": ok, "msg": msg}
+
+    def companion_set(self, app_id, key, value):
+        if key == "beta" and app_id in self._apps.companions:
+            self._app.set(f"{app_id}_beta", bool(value))
+        return {"ok": True}
 
     def apps_pick(self):
         result = self._dialog("open", ("Programas (*.exe;*.bat;*.lnk)", "Todos os arquivos (*.*)"))
@@ -911,7 +935,11 @@ def main():
         logging.getLogger("neosd").info("removidos %d itens do RetroBat que não são jogos (menu de emuladores)", purged)
     backdrop = BackdropService(app, DATA, service.art_path, MediaServer().start())
     system = SystemService(app, HERE)
-    api = Api(service, scraper, libs, app, AppsService(libs), system, backdrop)
+    from core.companion import CompanionApp
+    companions = {"physicflix": CompanionApp("physicflix", app, LIBRARY, reg=libs.reg)}
+    api = Api(service, scraper, libs, app, AppsService(libs, companions=companions), system, backdrop)
+    for comp in companions.values():
+        comp.notify = lambda st: api._emit("companionStatus", st)
     api._anyfse = AnyFSEService(system)
     api._rb = retrobat
     from core.emuconfig import EmuConfig
