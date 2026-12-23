@@ -1006,7 +1006,8 @@ def main():
     discs = service.discs = api._discs = DiscService(retrobat, app, log_dir=LIBRARY)
     discs.on_launch = ra.on_launch  # conquistas por cima do jogo também nos discos
     app_dir = Path(sys.executable).parent if getattr(sys, "frozen", False) else HERE
-    overlay.sfx = api._sfx = SfxService([DATA / "SFX", app_dir / "SFX"], app)
+    overlay.sfx = api._sfx = SfxService([DATA / "SFX", app_dir / "SFX"], app,
+                                        bundled=UI_FILE.parent.parent / "assets" / "console-audio")
     rbsetup = api._rbs = RetroBatSetup(retrobat, DATA / "downloads", notify=lambda st: api._emit("rbSetup", st))
     window = webview.create_window("NEO SD", str(UI_FILE), js_api=api, width=1360, height=780,
                                    min_size=(1000, 640), background_color="#07070d", fullscreen=console_start)

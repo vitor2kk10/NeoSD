@@ -1,11 +1,11 @@
 """Efeitos sonoros do modo console.
 
-Os sons ficam na pasta SFX (ao lado do NeoSD.exe ou em %LOCALAPPDATA%\\NeoSD\\SFX) e são reconhecidos pelo NOME
-do arquivo, então dá para trocar por outros sem mexer no código. Ex.: "17. Focus Move.mp3" ou só "move.mp3".
+Sons personalizados na pasta SFX do usuário ou ao lado do executável têm prioridade.
+O pacote público pode incluir efeitos próprios em assets/console-audio. Para cada
+ação ainda sem arquivo, usamos um WAV instalado pelo Windows, sem redistribuí-lo.
 
-Por que tocar pelo Python e não pela página: o WebView2 bloqueia áudio que começa sem um clique, e apertar o
-controle não conta como clique. Aqui usamos o MCI do Windows (winmm.dll), que toca MP3/WAV/WMA sem essa
-restrição; cada som é aberto uma vez e reaproveitado, para responder rápido na navegação.
+O controle não conta como clique no WebView2. Reproduzimos no Python com waveOut
+para PCM e com MCI para os arquivos comprimidos.
 """
 import ctypes
 import logging
@@ -13,7 +13,6 @@ import os
 import queue
 import re
 import threading
-import time
 from pathlib import Path
 
 log = logging.getLogger("neosd.sfx")
@@ -34,6 +33,36 @@ POOL = {"move": 6, "tab": 3, "enter": 3, "back": 3, "confirm": 2, "error": 3, "b
 NAMES = {"intro": "Abrir o modo console", "trophy": "Conquista", "move": "Mover o foco", "tab": "Trocar de aba",
          "back": "Voltar / cancelar", "confirm": "Confirmar / jogar", "enter": "Abrir / selecionar",
          "backspace": "Apagar no teclado", "error": "Erro"}
+
+
+# Seleção explícita: o restante de Windows/Media inclui alarmes e toques longos.
+# Só consulta essa lista no início. Algumas instalações têm um tema reduzido.
+SYSTEM_SOUNDS = {
+    "intro": ("Windows Unlock", "Windows Startup"),
+    "trophy": ("Windows Proximity Notification", "chimes"),
+    "move": ("Windows Navigation Start", "Windows Menu Command"),
+    "tab": ("Windows Information Bar", "Windows Menu Command"),
+    "enter": ("Windows Startup", "Windows Default"),
+    "back": ("Windows Recycle", "Windows Minimize"),
+    "backspace": ("Windows Menu Command", "Windows Navigation Start"),
+    "error": ("Windows Pop-up Blocked", "Windows Error"),
+    "confirm": ("Windows Hardware Insert", "Windows Ding"),
+}
+
+
+def system_sounds(media):
+    sounds = {}
+    if media:
+        for key, names in SYSTEM_SOUNDS.items():
+            for name in (*names, "Windows Default", "ding"):
+                path = Path(media) / (name + ".wav")
+                try:
+                    if path.is_file() and path.stat().st_size > 44:
+                        sounds[key] = path
+                        break
+                except OSError:
+                    continue
+    return sounds
 
 
 def _norm(stem):
@@ -61,47 +90,74 @@ def match(files):
 
 
 class SfxService:
-    def __init__(self, folders, settings):
-        self.folders = [Path(f) for f in folders]
+    def __init__(self, folders, settings, bundled=None, media=None):
+        self.folders = list(dict.fromkeys(Path(f) for f in folders))
+        self.bundled = Path(bundled) if bundled else None
+        if media is None and os.name == "nt" and os.environ.get("SystemRoot"):
+            media = Path(os.environ["SystemRoot"]) / "Media"
+        self._system = system_sounds(media)
         self.settings = settings
         self._map, self._sig = {}, None
         self._q = queue.Queue()
         self._thread = None
+        self._lock = threading.Lock()
 
     # ---------- arquivos ----------
-    def files(self):
-        seen, out = set(), []
-        for d in self.folders:
-            if d.is_dir():
-                for f in sorted(d.iterdir()):
-                    if f.suffix.lower() in EXTS and f.name.lower() not in seen:
-                        seen.add(f.name.lower())
-                        out.append(f)
-        return out
-
     def sounds(self):
-        files = self.files()
-        sig = tuple((str(f), f.stat().st_mtime) for f in files)
-        if sig != self._sig:
-            self._sig, self._map = sig, match(files)
-            log.info("sons: %s", {k: v.name for k, v in self._map.items()})
-        return self._map
+        # Resolver por pasta preserva um "17. Focus Move.mp3" personalizado mesmo
+        # quando a instalação traz um "move.wav" com o nome exato.
+        with self._lock:
+            groups, sig = [], []
+            for folder in [*self.folders, self.bundled]:
+                if not folder:
+                    continue
+                files = []
+                try:
+                    for f in sorted(folder.iterdir()):
+                        if f.suffix.lower() in EXTS and f.is_file():
+                            st = f.stat()
+                            if st.st_size:
+                                files.append(f)
+                                sig.append((f, st.st_mtime_ns, st.st_size))
+                except FileNotFoundError:
+                    pass
+                except OSError:
+                    log.debug("Pasta de sons indisponível: %s", folder)
+                groups.append(files)
+            if sig != self._sig:
+                resolved = dict(self._system)
+                for files in reversed(groups):
+                    resolved.update(match(files))
+                self._sig, self._map = sig, resolved
+                log.info("sons: %s", {k: v.name for k, v in resolved.items()})
+            return self._map
+
+    def _origin(self, key, path):
+        if path is None:
+            return ""
+        if path == self._system.get(key):
+            return "Windows"
+        if path.parent == self.bundled:
+            return "NeoSD"
+        return "Personalizado"
 
     def status(self):
         m = self.sounds()
-        folder = next((d for d in self.folders if d.is_dir()), self.folders[0] if self.folders else None)
         return {"enabled": bool(self.settings.get("sfx_on", True)), "volume": int(self.settings.get("sfx_vol", 80)),
-                "intro": bool(self.settings.get("console_intro", True)), "folder": str(folder or ""),
-                "sounds": [{"key": k, "name": NAMES[k], "file": m[k].name if k in m else ""} for k, _ in KEYS]}
+                "intro": bool(self.settings.get("console_intro", True)),
+                "folder": str(self.folders[0]) if self.folders else "",
+                "sounds": [{"key": k, "name": NAMES[k], "file": m[k].name if k in m else "",
+                            "source": self._origin(k, m.get(k))} for k, _ in KEYS]}
 
     def has(self, key):
         return key in self.sounds()
 
     # ---------- tocar ----------
     def _ensure_thread(self):
-        if self._thread is None or not self._thread.is_alive():
-            self._thread = threading.Thread(target=self._run, daemon=True, name="sfx")
-            self._thread.start()
+        with self._lock:
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._run, daemon=True, name="sfx")
+                self._thread.start()
 
     def play(self, key):
         """Toca na thread de áudio. Conquista segue a opção 'Som do aviso'; o resto, 'Sons do modo console'."""
@@ -118,15 +174,18 @@ class SfxService:
     def preload(self):
         """Abre os tocadores dos sons de navegação antes do primeiro uso (o primeiro 'open' do MCI é lento)."""
         if os.name == "nt" and self.settings.get("sfx_on", True):
+            sounds = self.sounds()
             for key in ("move", "tab", "enter", "back", "confirm", "error"):
-                if key in self.sounds():
+                if key in sounds:
                     self._ensure_thread()
-                    self._q.put(("load", key, str(self._map[key])))
+                    self._q.put(("load", key, str(sounds[key])))
 
     def _run(self):
         """Cada som tem vários tocadores (POOL) usados em rodízio: apertar de novo usa outro tocador e o som
         anterior termina normalmente, em vez de ser cortado e reiniciado (o que soava como corte e salto de volume)."""
         from ctypes import wintypes
+        from .wavplayer import WavPlayer
+        wav = WavPlayer()
         mci = ctypes.windll.winmm.mciSendStringW
         mci.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_void_p]
         user32 = ctypes.windll.user32
@@ -158,6 +217,7 @@ class SfxService:
             return alias
 
         while True:
+            wav.collect()
             try:
                 batch = [self._q.get(timeout=0.02)]
             except queue.Empty:
@@ -174,17 +234,25 @@ class SfxService:
             for op, key, path in batch:
                 try:
                     n = POOL.get(key, 2)
+                    volume = max(0, min(100, int(self.settings.get("sfx_vol", 80))))
+                    if op == "play":
+                        count[key] = count.get(key, 0) + 1
+                        if count[key] > 2 or not volume:
+                            continue
+                    if path.lower().endswith(".wav") and wav.use(key, path, volume, op == "load"):
+                        continue
                     if op == "load":
                         for i in range(n):
-                            voice(key, path, i)
-                        continue
-                    count[key] = count.get(key, 0) + 1
-                    if count[key] > 2:
+                            if not voice(key, path, i):
+                                break
                         continue
                     i = turn.get(key, 0)
                     turn[key] = (i + 1) % n
                     alias = voice(key, path, i)
-                    if alias:
-                        send(f"play {alias} from 0")
+                    if alias and not send(f"play {alias} from 0"):
+                        continue
+                    fallback = self._system.get(key)
+                    if fallback and str(fallback) != path:
+                        wav.use(key, str(fallback), volume)
                 except Exception:
                     log.exception("tocar som %s", key)
