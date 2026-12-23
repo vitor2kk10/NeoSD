@@ -180,6 +180,54 @@ class Api:
         added, skipped = self._svc.import_roms(emulator_id, items)
         return {"ok": True, "added": added, "skipped": skipped}
 
+    # ---- assistente de cartucho ----
+    def _sd_call(self, fn, *args):
+        from core.cartridge import SetupError
+        try:
+            return {"ok": True, **fn(*args)}
+        except (SetupError, ScraperError) as e:
+            return {"ok": False, "msg": str(e)}
+        except OSError:
+            return {"ok": False, "msg": "Não consegui acessar esta pasta ou unidade. Confira as permissões."}
+        except Exception:
+            return {"ok": False, "msg": "Não consegui completar esta etapa. Tente outra opção."}
+
+    def sd_cards(self):
+        return self._sd_call(lambda: {"items": self._setup.media()})
+
+    def sd_browse(self, folder="", image=False):
+        from core.cartridge import browse
+        return self._sd_call(browse, folder, image)
+
+    def sd_inspect(self, folder=""):
+        if not folder:
+            picked = self._dialog("folder")
+            if not picked:
+                return {"cancel": True}
+            folder = picked[0]
+        return self._sd_call(self._setup.inspect, folder)
+
+    def sd_search(self, name):
+        return self._sd_call(self._setup.search, name)
+
+    def sd_details(self, candidate):
+        return self._sd_call(self._setup.details, candidate)
+
+    def sd_cover(self, path):
+        from core.cartridge import IMAGES
+        if Path(path).suffix.lower() not in IMAGES:
+            return {"ok": False, "msg": "Escolha uma imagem."}
+        return self._sd_call(lambda: {"path": path, "preview": load_art(path)[0]})
+
+    def sd_create(self, data):
+        return self._sd_call(self._setup.start, data)
+
+    def sd_status(self):
+        return dict(self._setup.status)
+
+    def sd_cancel(self):
+        return self._sd_call(self._setup.stop)
+
     def detect_sd(self):
         cart = find_cartridge()
         if not cart:
@@ -964,6 +1012,8 @@ def main():
                                    min_size=(1000, 640), background_color="#07070d", fullscreen=console_start)
     api._window = window
     api._fullscreen = console_start
+    from core.cartridge import CartridgeSetup
+    api._setup = CartridgeSetup(service, scraper)
     api._emit = lambda fn, payload: js(window, f"{fn}({json.dumps(payload)})")
 
     def games_changed(msg):

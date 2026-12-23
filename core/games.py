@@ -184,9 +184,28 @@ class GameService:
             return False, f"Erro ao iniciar o jogo: {e}"
 
     # ---------- cartucho ----------
-    def import_cartridge(self, cart):
-        """Registra (ou atualiza) o jogo de um cartão e grava a identidade dele. Retorna (nome, é_novo)."""
-        name = cart["name"]
+    def import_cartridge(self, cart, moved_from=None):
+        """Um cartucho pode ter o mesmo título de um jogo de loja ou de uma cópia local."""
+        with self.lock:
+            title = cart["name"]
+            match = next((k for k, g in self.catalog.items() if g.get("source") == "sd"
+                          and g.get("sd_serial") == cart.get("serial") and g.get("sd_name") == cart.get("txt_name", "")), None)
+            moved = next((k for k, g in self.catalog.items() if moved_from and g.get("exe_path")
+                          and g.get("source") != "sd" and g.get("launch_type", "direct") == "direct"
+                          and Path(g["exe_path"]) == moved_from), None)
+            name = moved or match or title
+            old = self.catalog.get(name)
+            legacy = (old and old.get("launch_type", "direct") == "direct" and self.source(old) == "sd"
+                      and old.get("sd_serial") is None)
+            if old and not (match or moved or legacy):
+                name = f"{title} (SD)"
+                i = 2
+                while name in self.catalog:
+                    name = f"{title} (SD {i})"
+                    i += 1
+            return self._import_sd(cart, name, bool(moved))
+
+    def _import_sd(self, cart, name, moved):
         safe = safe_name(name)
         folder = LIBRARY / safe
         folder.mkdir(parents=True, exist_ok=True)
@@ -210,6 +229,8 @@ class GameService:
                 self.catalog[name] = entry
             else:  # já catalogado (inclusive cadastro antigo): atualiza e passa a ter identidade
                 self.catalog[name].update({"exe_path": cart["exe"], "drive": cart["drive"], "source": "sd", **identity})
+                if moved:
+                    self.catalog[name].update(name=cart["name"], description=cart["description"], **local)
             save_json("catalog.json", self.catalog)
         return name, is_new
 

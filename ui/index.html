@@ -322,6 +322,21 @@ body.incon #app,body.incon #amb{display:none}
 .stp.on{background:rgba(255,255,255,.14);color:var(--tx)}.stp i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;border:1.5px solid currentColor;font-size:12px;flex:none}.stp.done i{background:var(--ok);border-color:var(--ok);color:#06150e}
 .gsb{padding:24px 26px;border-radius:18px;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.08);min-height:190px}.gsb h3{font-size:21px;margin:12px 0 6px}.gsb p{color:var(--mut);line-height:1.65}
 .gst{margin-top:16px;font-size:13px;font-weight:600;color:var(--mut)}.gst.ok{color:var(--ok)}
+.sdkit{--lav:#c2baff;--soft:rgba(191,181,255,.12);line-height:1.4;font-size:14px;overflow-wrap:anywhere}
+.sdkit header,.sdkit .sdsteps,.sdkit .sdrow,.sdkit .sdflex{display:flex;align-items:center;gap:12px}
+.sdkit header{gap:15px;justify-content:flex-start;padding:0;margin-bottom:22px}.sdkit svg{width:36px;height:44px;stroke:none;color:var(--lav);flex:none}.sdkit header small{display:block;font-weight:700;letter-spacing:.15em;font-size:11px;color:var(--lav)}
+.sdkit h2{line-height:1.2;margin:3px 0 0}.sdsteps{margin:0 0 20px}.sdsteps span{flex:1;font-size:12px;font-weight:600;letter-spacing:.01em;color:var(--mut);border-top:3px solid var(--line);padding-top:7px}.sdsteps .done{border-color:#7870b1}.sdsteps .now{border-color:var(--lav);color:white}
+.sdkit p{margin:0 0 12px;color:var(--mut);line-height:1.55}.sdkit .sdalert{color:#ffcf88;background:#fda64210;padding:12px 15px;border:1px solid #fda64235;border-radius:14px;margin:12px 0 0}
+.sdkit .sdrow,.sdkit .sdinfo{width:100%;padding:14px 16px;border:1px solid var(--line);background:rgba(0,0,0,.23);border-radius:14px;text-align:left;margin-bottom:10px}
+.sdkit .sdrow span{flex:1;min-width:0}.sdkit .sdrow em{font-style:normal;font-size:.9em;color:var(--lav)}.sdkit .sdrow i,.sdkit .sdinfo i{display:block;font-style:normal;font-size:.92em;color:var(--mut);margin-top:4px}.sdkit button.sdrow:hover,.sdkit .sdrow.mark,.sdkit button.sdrow.fx{background:var(--soft);border-color:#bcb3ff88}
+.sdkit .sdlist{max-height:36vh;overflow:auto;scroll-padding:9px;padding:8px;margin:-8px;scrollbar-width:thin}.sdkit .sdlist .sdrow:last-child{margin-bottom:0}
+.sdkit .sdbar{display:block;background:#ffffff18;border-radius:9px;height:6px;overflow:hidden;margin:10px 0 5px}.sdkit .sdbar b{display:block;height:100%;background:linear-gradient(90deg,#9481f9,#d4cdff);border-radius:9px;transition:width .3s}
+.sdkit .sdcols{display:grid;grid-template-columns:minmax(118px,28%) 1fr;gap:22px}.sdkit .sdcols>div{min-width:0}.sdkit .sdposter{display:grid;place-items:center;text-align:center;font-size:13px;color:var(--lav);aspect-ratio:2/3;border-radius:15px;border:1px solid #ffffff24;background:radial-gradient(ellipse at top,#998aff34,transparent),#08081377;overflow:hidden}.sdposter img{width:100%;height:100%;object-fit:contain;min-height:0}
+.sdkit .sdflex{flex-wrap:wrap;margin-top:12px}.sdkit .sdcols label{margin:0 0 10px;font-size:14px}.sdkit .sdcols input,.sdkit .sdcols textarea{margin-top:5px}.sdkit .sdcols textarea{min-height:104px}
+.sdkit .sdart{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:10px}.sdkit .sdart button{display:block;text-align:center;background:#ffffff0b;padding:9px;border:1px solid var(--line);border-radius:15px}.sdkit .sdart button:hover{background:var(--soft)}.sdkit .sdart img{display:block;width:100%;height:20vh;object-fit:contain;margin-bottom:6px}
+.sdkit .mf{flex-wrap:wrap;padding-top:18px;margin-top:20px;border-top:1px solid var(--line)}.sdkit .mf .btn2{margin:0}.sdkit .sdline{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#cdlgi .sdkit{font-size:clamp(15px,1.22vw,19px)}#cdlgi .sdkit .btn2,#cdlgi .sdkit .sdsteps span{font-size:.94em}.sdkit .sdok{color:var(--ok)}.sdkit button:disabled{opacity:.53;cursor:default}
+@media(max-width:660px){.sdkit .sdcols{grid-template-columns:1fr}.sdkit .sdposter{width:112px;margin:auto}.sdkit .btn2{padding:9px 12px}.sdkit .sdsteps span{font-size:10px}}
 </style>
 </head>
 <body>
@@ -337,7 +352,7 @@ body.incon #app,body.incon #amb{display:none}
       <aside class="g"><div class="srch"><input id="q" placeholder="Buscar jogos…"><button class="ib" id="add" title="Adicionar jogo">+</button></div><div class="list" id="list"></div></aside>
       <div class="det g" id="det"></div>
     </section>
-    <section class="view" id="v-lib"><div class="lib g"><div class="lh"><div><h2>Biblioteca</h2><p id="lc"></p></div><button class="btn2" id="add2">+ Adicionar jogo</button></div><div class="grid" id="grid"></div></div></section>
+    <section class="view" id="v-lib"><div class="lib g"><div class="lh"><div><h2>Biblioteca</h2><p id="lc"></p></div><div style="display:flex;gap:10px"><button class="btn2" data-sdw="start">Criar cartão SD</button><button class="btn2" id="add2">+ Adicionar jogo</button></div></div><div class="grid" id="grid"></div></div></section>
     <section class="view" id="v-emu"><div class="lib g" id="emu"></div></section>
     <section class="view" id="v-set"><aside class="g" id="setnav"></aside><div class="lib g" id="setc"></div></section>
   </main>
@@ -499,7 +514,7 @@ $("#mod").addEventListener("click",async e=>{const t=e.target.closest("button");
  else if(t.id==="fyes"){await a.delete_game(F.id);closeForm();await reload();toast("Jogo removido")}
  else if(t.id==="fsave"){const{cover_preview,icon_preview,...f}=F.d,r=await a.save_game(f,F.id);if(!r.ok){$("#ferr").textContent=r.msg;return}closeForm();await reload(r.id);toast(F.id?"Alterações salvas":"Jogo adicionado: "+r.id)}});
 $("#add").onclick=()=>openForm();$("#add2").onclick=()=>openForm();
-addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#mod").classList.contains("on"))closeForm()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#mod").classList.contains("on"))$("#dlg .sdkit")?sdBack():closeForm()});
 /* ===== Emuladores + ROMs ===== */
 let EM=[];
 const DE=[{id:"pcsx2",name:"PCSX2",executable:"C:/Programas/PCSX2/pcsx2-qt.exe",core:"",args_template:'"{rom}"',rom_extensions:"iso, chd, cue",found:true,games:0}];
@@ -684,11 +699,99 @@ function setNav(){const it=(k,n)=>`<button class="si${SET.sec===k?" on":""}" dat
 async function setLoad(){setNav();SET.sec==="scr"?await scrLoad():SET.sec==="apps"?await appsLoad():SET.sec==="sys"?await sysLoad():SET.sec==="look"?await lookLoad():SET.sec==="emu"?await rbOptLoad():SET.sec==="about"?await aboutLoad():SET.sec==="net"?await netLoad():await libsLoad()}
 function openSettings(sec){if(sec)SET.sec=sec;S.tab==="set"?setLoad():tab("set")}
 $("#setnav").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;if(t.dataset.sec){SET.sec=t.dataset.sec;setLoad()}else if(t.id==="gsopen")openWizard(0)});
+/* ===== Criar cartão SD · assistente compartilhado ===== */
+let SDW=null,sdDemoJob={busy:false};
+Object.assign(DEMO,{
+ async sd_cards(){return{items:[{drive:"F:\\",label:"NEO SD",fs:"exFAT",serial:123,total:32000000000,free:27800000000}]}},
+ async sd_browse(folder,image){return{folder,parent:"",items:folder?(image?[{name:"cover.jpg",path:"D:\\Jogos\\cover.jpg",file:true}]:[]):[{name:"Bio Blaster",path:"D:\\Jogos\\Bio Blaster"}]}},
+ async sd_inspect(){return{token:"demo",folder:"D:\\Jogos\\Bio Blaster",size:1560000000,count:315,largest:812000000,exes:["Bio Blaster.exe","UnityCrashHandler64.exe"],name:"Bio Blaster",description:"",cover:""}},
+ async sd_search(name){return{items:[{title:name,provider:"steam",year:2026,platform_text:"PC"}],warnings:[]}},
+ async sd_details(){return{description:"Recupere cinco substratos e salve o paciente em uma viagem microscópica.",covers:[{source:"Steam",thumb:"../assets/neosd.png",url:"../assets/neosd.png"}]}},
+ async sd_cover(path){return{path,preview:"../assets/neosd.png"}},
+ async sd_create(){sdDemoJob={busy:true,percent:0,can_cancel:true,msg:"Copiando jogo…"};return{ok:true}},
+ async sd_status(){if(sdDemoJob.busy){sdDemoJob.percent+=15;if(sdDemoJob.percent>=50)sdDemoJob.msg="Conferindo arquivos…";if(sdDemoJob.percent>=100)sdDemoJob={busy:false,ok:true,msg:"Simulação concluída. Nenhum arquivo foi alterado."}}return sdDemoJob},
+ async sd_cancel(){sdDemoJob={ok:false,busy:false,msg:"Simulação cancelada."};return{ok:true}}
+});
+const sdSize=n=>{const i=Math.min(4,Math.floor(Math.log(Math.max(1,n))/Math.log(1024)));return (n/1024**i).toLocaleString("pt-BR",{maximumFractionDigits:2})+" "+["B","KB","MB","GB","TB"][i]};
+const sdGlyph=`<svg width="38" height="46" viewBox="0 0 38 46" fill="none" aria-hidden="true"><path d="M5 2h19l10 11v28a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity=".11"/><path d="M8 8v7m5-7v7m5-7v7m5-5v5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M7 21h22v17H7z" fill="currentColor" fill-opacity=".26"/><path d="m16 25 7 5-7 4Z" fill="currentColor"/></svg>`;
+function sdBtn(key,text,cls="",disabled=false){return `<button class="btn2 cf ${cls}" data-sdw="${key}" data-fk="sd:${key}"${disabled?" disabled":""}>${esc(text)}</button>`}
+function sdRow(key,title,detail="",action="›",mark=false,disabled=false){return `<button class="sdrow cf${mark?" mark":""}" data-sdw="${key}" data-fk="sd:${key}"${disabled?" disabled":""}><span><b>${esc(title)}</b>${detail?`<i class="sdline">${esc(detail)}</i>`:""}</span><em>${esc(action)}</em></button>`}
+function sdBar(n){return `<span class="sdbar"><b style="width:${Math.min(100,Math.max(0,n))}%"></b></span>`}
+function sdFrame(step,title,body,actions="",focus=""){
+ const w=SDW,head=["Cartão","Jogo","Capa e ficha","Revisão"].map((t,i)=>`<span class="${i===step?"now":i<step?"done":""}">${i+1} · ${t}</span>`).join("");
+ const h=`<div class="sdkit"><header>${sdGlyph}<div><small>NEO SD  /  CRIAR CARTÃO SD</small><h2>${esc(title)}</h2></div></header>${step<4?`<div class="sdsteps">${head}</div>`:""}${body}${w.err?`<p class="sdalert" role="alert">${esc(w.err)}</p>`:""}${actions?`<div class="mf">${actions}</div>`:""}</div>`;
+ if(S.con){$("#cdlgi").scrollTop=0;cnOpen(h);CN.back=sdBack;if(focus){CN.fxKey="sd:"+focus;cnRestore()}}else{SM.gid="";$("#dlg").innerHTML=h;$("#mod").classList.add("on");$("#dlg").scrollTop=0}
+}
+function sdDraw(focus=""){
+ const w=SDW;if(!w)return;const {card:c,game:g,page:p}=w,step=({card:0,game:1,exe:1,edit:2,results:2,arts:2,review:3,browse:w.image?2:1})[p]??4;
+ const back=sdBtn("back",p==="card"?"Fechar":"Voltar"),foot=(x="")=>back+'<span class="sp"></span>'+x;
+ if(w.busy)return sdFrame(step,w.busy,'<div class="busy"><span class="spin"></span>Aguarde…</div>');
+ if(p==="card")return sdFrame(0,"Escolha o cartão",`<p>Conecte um cartão SD ou pendrive. O NeoSD preserva os outros arquivos da unidade.</p><div class="sdlist">${w.cards.map((x,i)=>`<button class="sdrow cf" data-sdw="card:${i}" data-fk="sd:card:${i}" ${x.taken?"disabled":""}><span><b>${esc(x.label)} (${esc(x.drive.slice(0,2))})</b>${sdBar(100*(1-x.free/x.total))}<i>${sdSize(x.free)} livres de ${sdSize(x.total)} · ${esc(x.fs)}</i>${x.taken?`<i style="color:var(--warn)">Já existe ${esc(x.taken)}. Use outro cartão para evitar substituição.</i>`:""}</span><em>${x.taken?"Em uso":"Selecionar  ›"}</em></button>`).join("")||'<div class="sdinfo">Nenhuma unidade removível encontrada.</div>'}</div>`,foot(sdBtn("refresh","Atualizar unidades")));
+ if(p==="browse"){const b=w.browser;return sdFrame(step,w.image?"Escolha uma imagem":"Pasta do jogo",`<p>${esc(b.folder||"Este computador")}</p><div class="sdlist">${b.items.map((x,i)=>sdRow("file:"+i,x.name,"",x.file?"Usar imagem":"›")).join("")||'<p>Nenhuma subpasta ou imagem disponível.</p>'}</div>`,foot(sdBtn("return","Cancelar")+(b.folder&&!w.image?sdBtn("use","Usar esta pasta","pri"):"")),focus)}
+ if(p==="game"){
+ const issue=g&&(g.size>c.free?"O jogo não cabe neste cartão.":c.fs.toUpperCase().startsWith("FAT")&&g.largest>=4294967296?"Um arquivo tem 4 GB ou mais. Use um cartão exFAT ou NTFS.":"");
+ return sdFrame(1,"Escolha o jogo",`<p>${esc(c.label)} (${esc(c.drive.slice(0,2))}) · ${sdSize(c.free)} livres</p><p>Selecione a pasta completa de um único jogo portátil. Jogos que exigem uma loja ou instalação podem não abrir pelo cartão.</p>${sdRow("folder",g?g.folder:"Escolher pasta do jogo",g?g.count+" arquivos · "+sdSize(g.size):"Inclua os arquivos de dados e o executável",g?"Trocar":"Procurar")}${g?sdRow("exe","Arquivo para iniciar",w.exe,g.exes.length>1?"Alterar":"Ver"):""}${issue?`<p class="sdalert">${issue}</p>`:""}`,foot(sdBtn("next","Continuar","pri",!g||!!issue)),focus)}
+ if(p==="exe")return sdFrame(1,"Qual arquivo inicia o jogo?",`<div class="sdlist">${g.exes.map((x,i)=>sdRow("exe:"+i,x,"",x===w.exe?"✓":"Selecionar",x===w.exe)).join("")}</div>`,foot(),focus);
+ const poster=`<div class="sdposter">${w.preview?`<img alt="Capa do jogo" src="${esc(w.preview)}">`:`<div>${sdGlyph}<br>Escolha uma capa</div>`}</div>`;
+ if(p==="edit"){
+ const fields=S.con?sdRow("name","Nome do jogo",w.name||"Digitar","Editar")+sdRow("desc","Sinopse",w.desc||"Opcional","Editar"):`<label>Nome do jogo<input data-sdf="name" maxlength="120" value="${esc(w.name)}"></label><label>Sinopse<textarea data-sdf="desc" placeholder="Digite ou busque uma sinopse…">${esc(w.desc)}</textarea></label>`;
+ return sdFrame(2,"Personalize o cartucho",`<div class="sdcols"><div>${poster}</div><div>${fields}<div class="sdflex">${sdBtn("picture","Capa do PC")}${sdBtn("search","Buscar no Scraper")}</div></div></div>`,foot(sdBtn("review","Revisar cartão","pri")),focus)}
+ if(p==="results")return sdFrame(2,"Resultados do Scraper",`<p>Busca por “${esc(w.name)}”</p><div class="sdlist">${w.results.map((x,i)=>sdRow("result:"+i,x.title,[x.year,x.platform_text,x.provider].filter(Boolean).join(" · "))).join("")||"<p>Nenhum jogo encontrado. Ajuste o nome do jogo ou confira as fontes em Configurações.</p>"}</div>`,foot());
+ if(p==="arts")return sdFrame(2,"Escolha a capa",`<p class="sdline">${esc(w.details.description||"Sem sinopse disponível.")}</p><div class="sdlist sdart">${w.details.covers.map((x,i)=>`<button class="cf" data-sdw="art:${i}" data-fk="sd:art:${i}"><img alt="Capa ${i+1}" src="${esc(x.thumb||x.url)}">${esc(x.source)}</button>`).join("")||"<p>Nenhuma capa disponível.</p>"}</div>`,foot(w.details.description?sdBtn("text","Usar só a sinopse"):""));
+ if(p==="review")return sdFrame(3,"Confira antes de gravar",`<div class="sdcols"><div>${poster}</div><div><div class="sdinfo"><b>${esc(w.name)}</b><i>${esc(g.folder)}</i><i>${esc(w.exe)} · ${g.count} arquivos · ${sdSize(g.size)}</i></div><div class="sdinfo"><b>${esc(c.label)} · ${esc(c.drive)}gamedata</b><i>${sdSize(c.free)} livres · ${esc(c.fs)}</i><i>game.bat · cover.jpg · icon.png · nome.txt · sinopse.txt</i></div>${sdRow("mode",w.move?"Mover para o cartão":"Copiar para o cartão",w.move?"Após a verificação, a pasta do jogo no PC vai para a Lixeira.":"O jogo também ficará no PC.","Alterar",true)}</div></div><p class="sdalert">Feche o jogo e mantenha o cartão conectado até o fim.</p>`,foot(sdBtn("create",w.move?"Mover e criar cartão":"Copiar e criar cartão","pri")),focus||"mode");
+ if(p==="progress"){const s=w.st;return sdFrame(4,"Montando cartucho",`<p>${esc(w.name)} · ${esc(c.drive)}</p><div class="sdinfo" role="status"><b>${esc(s.msg)} · ${s.percent}%</b>${sdBar(s.percent)}<i>${esc(s.file||"")}</i></div><p>Não retire o cartão nem feche o NeoSD.</p>`,s.can_cancel?sdBtn("stop","Cancelar montagem"):"")}
+ if(p==="done")return sdFrame(4,w.st.ok?"Cartucho criado":"Montagem interrompida",`<p>${esc(w.st.msg)}</p>${w.st.ok?'<div class="sdinfo"><b class="sdok">✓ Arquivos conferidos</b><i>Use a opção Ejetar do Windows antes de retirar o cartão.</i></div>':""}`,sdBtn("close","Fechar")+(w.st.ok?"":'<span class="sp"></span>'+sdBtn("retry","Revisar opções","pri")));
+}
+function sdClose(){SDW=null;if(S.con)cnClose();else closeForm()}
+function sdBack(){const w=SDW;if(!w||w.busy||w.page==="progress")return;w.err="";if(w.page==="browse"&&w.browser.folder)return sdAct("parent");const p=({game:"card",exe:"game",edit:"game",results:"edit",arts:"results",review:"edit",browse:w.image?"edit":"game"})[w.page];if(!p)return sdClose();w.page=p;sdDraw()}
+async function sdStart(){if(SDW?.page==="progress"){sdDraw();return}SDW={page:"card",cards:[],move:true};await sdAct("refresh")}
+async function sdPoll(w){
+ if(SDW!==w||w.page!=="progress")return;
+ try{const s=await FA().sd_status();if(w!==SDW)return;w.st=s;w.err="";if(!s.busy){w.page="done";if(s.ok)reload().catch(()=>{});sdDraw();return}sdDraw()}catch(e){w.err="Aguardando resposta do NeoSD…";if(w.st)sdDraw()}
+ setTimeout(()=>sdPoll(w),420)
+}
+async function sdAct(key){
+ const w=SDW;if(!w||w.busy)return;const [k,j]=key.split(":"),a=FA();let focus="";w.err="";
+ const wait=async(label,call)=>{w.busy=label;sdDraw();const v=await call();w.busy="";if(!v||v.cancel)throw Error("");if(v.ok===false)throw Error(v.msg||"Não consegui completar esta etapa.");return v};
+ try{
+ if(k==="back")return sdBack();
+ if(k==="close")return sdClose();
+ if(k==="refresh"){const s=await wait("Procurando cartões…",()=>a.sd_status());if(s.busy){w.page="progress";w.st=s;w.name="Cartão SD";w.card={drive:""};return sdPoll(w)}w.cards=(await wait("Procurando cartões…",()=>a.sd_cards())).items}
+ else if(k==="card"){w.card=w.cards[+j];w.page="game"}
+ else if(k==="folder"||k==="picture"||k==="file"||k==="use"||k==="parent"){
+ if(k==="folder"||k==="picture")w.image=k==="picture";
+ const item=k==="file"&&w.browser.items[+j];
+ if(k==="parent"||(item&&!item.file)||((k==="folder"||k==="picture")&&S.con)){
+ const path=k==="parent"?w.browser.parent:item?item.path:"";w.browser=await wait("Abrindo pasta…",()=>a.sd_browse(path,w.image));w.page="browse";if(path&&!w.image)focus="use";
+ }else if(w.image){const r=await wait("Abrindo capa…",()=>item?a.sd_cover(item.path):a.pick_file("cover"));if(!r.preview)throw Error("Não consegui ler a imagem.");Object.assign(w,{page:"edit",cover:r.path,preview:r.preview,online:false});focus="review"}
+ else{const g=await wait("Conferindo arquivos…",()=>a.sd_inspect(k==="use"?w.browser.folder:""));Object.assign(w,{game:g,exe:g.exes[0],name:g.name,desc:g.description||"",cover:g.cover||"",preview:g.preview||"",online:false,page:"game"});focus="exe"}
+ }
+ else if(k==="return")w.page=w.image?"edit":"game";
+ else if(k==="exe"){if(j==null)w.page="exe";else{w.exe=w.game.exes[+j];w.page="game";focus="next"}}
+ else if(k==="next")w.page="edit";
+ else if(k==="name"||k==="desc")return oskOpen({title:k==="name"?"Nome do jogo":"Sinopse",value:w[k],done:v=>{w[k]=v;sdDraw(k)},back:()=>sdDraw(k)});
+ else if(k==="search"||k==="review"){
+ w.name=w.name.trim();if(!w.name||w.name.length>120)throw Error("Digite um nome de até 120 caracteres.");
+ if(k==="search"){const r=await wait("Buscando jogos…",()=>a.sd_search(w.name));w.results=r.items;w.page="results";if(!w.results.length)w.err=r.warnings?.[0]||""}
+ else{if(!w.cover)throw Error("Escolha uma capa do PC ou busque no Scraper.");w.page="review"}}
+ else if(k==="result"){w.details=await wait("Buscando capas e sinopse…",()=>a.sd_details(w.results[+j]));w.page="arts"}
+ else if(k==="art"||k==="text"){if(k==="art"){const x=w.details.covers[+j];Object.assign(w,{cover:x.url,preview:x.thumb||x.url,online:true})}if(w.details.description&&(k==="text"||!w.desc.trim()))w.desc=w.details.description;w.page="edit";focus="review"}
+ else if(k==="mode"){w.move=!w.move;focus="mode"}
+ else if(k==="create"){await wait("Preparando cartucho…",()=>a.sd_create({drive:w.card.drive,serial:w.card.serial,token:w.game.token,exe:w.exe,name:w.name,description:w.desc,cover:w.cover,online:w.online,move:w.move}));w.page="progress";w.st={msg:"Preparando cartucho…",percent:0,can_cancel:true};sdDraw();return sdPoll(w)}
+ else if(k==="stop"){await a.sd_cancel();return}
+ else if(k==="retry")w.page="review";
+ }catch(e){w.busy="";w.err=e.message||""}
+ if(w===SDW)sdDraw(focus)
+}
+document.addEventListener("click",e=>{const t=e.target.closest("[data-sdw]");if(!t||t.disabled)return;t.dataset.sdw==="start"?sdStart():sdAct(t.dataset.sdw)});
+$("#dlg").addEventListener("input",e=>{const k=e.target.dataset.sdf;if(SDW&&k)SDW[k]=e.target.value});
+
 /* --- Bibliotecas --- */
 async function libsLoad(){SET.libs=await FA().libraries_status();libsUI()}
 function libsUI(){if(SET.sec!=="lib"||S.tab!=="set")return;
- $("#setc").innerHTML=`<div class="lh"><div><h2>Bibliotecas</h2><p>Encontre os jogos do PC e os da sua conta na Steam, Epic e GOG, mesmo os não instalados (eles aparecem com o botão Instalar, e as conquistas contam no seu perfil). Nada é copiado: o launcher só guarda onde cada jogo está.</p><label class="chk" style="margin-top:10px"><input type="checkbox" id="lown"${OWN.show?" checked":""}> Mostrar os jogos não instalados na biblioteca</label></div><button class="btn2 pri" id="lall">Escanear tudo</button></div>
- <div class="elist">${SET.libs.map(l=>`<div class="ecard"><div class="ei"><b>${esc(l.name)}</b>${l.detail?`<span class="mono">${esc(l.detail)}</span>`:""}<div class="badges" style="margin:10px 0 0"><span class="bd ${l.found?"ok":"warn"}">${l.found?"Encontrada":"Não encontrada"}</span>${l.hint?`<span class="bd">${esc(l.hint)}</span>`:""}</div></div><div class="ea">${l.id==="retrobat"?`${l.found||(RBS&&RBS.busy)?"":`<button class="btn2 pri" data-rb="get">Baixar e instalar</button>`}<button class="btn2" data-rb="root">${l.found?"Trocar pasta…":"Escolher pasta…"}</button>${l.found?`<button class="btn2" data-rb="rom">Adicionar ROM</button>`:""}`:""}<button class="btn2" data-lscan="${l.id}"${l.found?"":" disabled"}>Escanear</button></div></div>`).join("")}
+ $("#setc").innerHTML=`<div class="lh"><div><h2>Bibliotecas</h2><p>Encontre os jogos do PC e da sua conta na Steam, Epic e GOG. O escaneamento salva apenas a localização dos jogos. Você também pode preparar um cartão SD abaixo.</p><label class="chk" style="margin-top:10px"><input type="checkbox" id="lown"${OWN.show?" checked":""}> Mostrar os jogos não instalados na biblioteca</label></div><button class="btn2 pri" id="lall">Escanear tudo</button></div>
+ <div class="elist"><div class="ecard"><div class="ei"><b>Cartucho SD</b><p class="s" style="margin:4px 0 0">Leve um jogo portátil no cartão com capa, ícone e sinopse.</p></div><div class="ea"><button class="btn2" data-sdw="start">Criar cartão SD</button></div></div>
+ ${SET.libs.map(l=>`<div class="ecard"><div class="ei"><b>${esc(l.name)}</b>${l.detail?`<span class="mono">${esc(l.detail)}</span>`:""}<div class="badges" style="margin:10px 0 0"><span class="bd ${l.found?"ok":"warn"}">${l.found?"Encontrada":"Não encontrada"}</span>${l.hint?`<span class="bd">${esc(l.hint)}</span>`:""}</div></div><div class="ea">${l.id==="retrobat"?`${l.found||(RBS&&RBS.busy)?"":`<button class="btn2 pri" data-rb="get">Baixar e instalar</button>`}<button class="btn2" data-rb="root">${l.found?"Trocar pasta…":"Escolher pasta…"}</button>${l.found?`<button class="btn2" data-rb="rom">Adicionar ROM</button>`:""}`:""}<button class="btn2" data-lscan="${l.id}"${l.found?"":" disabled"}>Escanear</button></div></div>`).join("")}
  <div class="ecard"><div class="ei"><b>Pasta personalizada</b><p class="s" style="margin:4px 0 0;max-width:560px">Para jogos de outras lojas (EA, Ubisoft, GOG offline…) ou fora de qualquer loja. Escolha uma pasta como D:\\Jogos: cada subpasta vira um jogo e o executável é detectado sozinho.</p></div><div class="ea"><button class="btn2" id="lfold">Escolher pasta…</button></div></div></div>`}
 $("#setc").addEventListener("change",e=>{if(e.target.id==="lown")ownSet(e.target.checked);if(e.target.dataset.cbeta){const id=e.target.dataset.cbeta;FA().companion_set(id,"beta",e.target.checked).then(()=>{if(COMP[id])COMP[id].beta=e.target.checked;FA().companion_check(id)})}});
 function ownSet(v){OWN.show=v;try{localStorage.setItem("neosd_owned",v?"1":"0")}catch(e){}render();if(S.con&&CN.tab===0)cnGames()}
@@ -1084,7 +1187,7 @@ function cnSpatial(dir){const l=cnList();if(!l.length)return;if(!CN.fx||!l.inclu
  for(const e of l){if(e===CN.fx)continue;const r=e.getBoundingClientRect(),dx=r.left+r.width/2-ax,dy=r.top+r.height/2-ay;
   if(!(dir==="right"?dx>4:dir==="left"?dx<-4:dir==="down"?dy>4:dy<-4))continue;const sc=(h?Math.abs(dx):Math.abs(dy))+(h?Math.abs(dy):Math.abs(dx))*2.2;if(sc<bs){bs=sc;best=e}}
  if(best)cnFocus(best)}
-function cnHints(){$("#chint").innerHTML=CN.osk?KB("A","Digitar")+KB("Y","Apagar")+KB("X","Espaço")+KB("LB","Maiúsc.")+KB("Start","OK")+KB("B","Cancelar"):CN.dlg?KB("A","Selecionar")+(GW.id&&GW.view==="info"?KB("X","Jogar")+KB("B","Fechar"):KB("B","Voltar")):CN.tab===0?KB("A","Abrir")+KB("X","Jogar")+KB("◀ ▶","Navegar")+KB("Y","Adicionar jogo")+KB("LB / RB","Abas")+(CN.kiosk?"":KB("B","Sair")):CN.tab===1?KB("A","Abrir")+KB("LB / RB","Abas")+(CN.kiosk?"":KB("B","Sair")):CN.tab===3?(CN.esys?KB("A","Abrir")+KB("X","Jogar")+KB("◀ ▶","Navegar")+KB("B","Sistemas"):KB("A","Abrir")+KB("Y","Adicionar ROM")+KB("LB / RB","Abas")):KB("A","Selecionar")+KB("B","Voltar")+KB("LB / RB","Abas")}
+function cnHints(){$("#chint").innerHTML=CN.osk?KB("A","Digitar")+KB("Y","Apagar")+KB("X","Espaço")+KB("LB","Maiúsc.")+KB("Start","OK")+KB("B","Cancelar"):CN.dlg&&$("#cdlgi .sdkit")&&SDW?.page==="progress"?(SDW.st.can_cancel?KB("A","Cancelar montagem"):""):CN.dlg?KB("A","Selecionar")+(GW.id&&GW.view==="info"?KB("X","Jogar")+KB("B","Fechar"):KB("B","Voltar")):CN.tab===0?KB("A","Abrir")+KB("X","Jogar")+KB("◀ ▶","Navegar")+KB("Y","Adicionar jogo")+KB("LB / RB","Abas")+(CN.kiosk?"":KB("B","Sair")):CN.tab===1?KB("A","Abrir")+KB("LB / RB","Abas")+(CN.kiosk?"":KB("B","Sair")):CN.tab===3?(CN.esys?KB("A","Abrir")+KB("X","Jogar")+KB("◀ ▶","Navegar")+KB("B","Sistemas"):KB("A","Abrir")+KB("Y","Adicionar ROM")+KB("LB / RB","Abas")):KB("A","Selecionar")+KB("B","Voltar")+KB("LB / RB","Abas")}
 function cnInput(a){ // decide o som pelo que a ação fez
  if(INTRO.on){introOut();return}
  const fx=CN.fx,ci=S.ci,tab=CN.tab,dlg=CN.dlg,osk=!!CN.osk,esys=CN.esys,view=GW.view,dir=a==="left"||a==="right"||a==="up"||a==="down";let k="";
@@ -1189,7 +1292,7 @@ $("#cdlgi").addEventListener("click",async e=>{const t=e.target.closest("[data-d
 /* aba Configurações */
 const prow=p=>`<div class="ps">${esc(p.name)}<span class="bd ${p.configured?"ok":"warn"}">${p.configured?(p.needs_account?"Configurado":"Pronto, sem conta"):"Sem credenciais"}</span></div>`+p.fields.map(f=>`<button class="crowi cf" data-ca="field" data-p="${p.id}" data-key="${f.key}" data-fk="f:${p.id}.${f.key}"><span><b>${esc(f.label)}</b><i>${f.secret?(f.set?"•••••••• (salvo)":"vazio"):esc(f.value||"vazio")}</i></span><em>Editar</em></button>`).join("")+`<button class="crowi cf" data-ca="ptest" data-p="${p.id}" data-fk="pt:${p.id}"><span><b>Testar conexão</b><i id="tr-${p.id}"> </i></span><em>Testar</em></button><button class="crowi cf" data-ca="pen" data-p="${p.id}" data-fk="pe:${p.id}"><span><b>Usar esta fonte</b></span>${sw(p.enabled)}</button>`;
 function cnPane(){const c=CN.cfg,s=CN.sys;
- if(CN.sec===0)return`<h2 class="ph">Bibliotecas</h2><p class="pd">Encontre jogos já instalados no PC, ou adicione um jogo escolhendo o executável.</p><button class="crowi cf" data-ca="addgame" data-fk="addgame"><span><b>Adicionar jogo do PC</b><i>Escolha o .exe; o nome e a capa vêm em seguida</i></span><em>Adicionar</em></button>${CN.libs.some(l=>l.id==="retrobat"&&l.found)?`<button class="crowi cf" data-ca="addrom" data-fk="addrom"><span><b>Adicionar ROM</b><i>Escolha o arquivo; o RetroBat cuida do emulador e do controle</i></span><em>Adicionar</em></button>`:""}<button class="crowi cf" data-ca="scan" data-s="all" data-fk="scan:all"><span><b>Escanear tudo</b><i>Steam, GOG, Epic e RetroBat · também os jogos da conta que não estão instalados</i></span><em>Escanear</em></button><button class="crowi cf" data-ca="ownsw" data-fk="ownsw"><span><b>Mostrar jogos não instalados</b><i>No fim da aba Jogos, com o botão Instalar</i></span>${sw(OWN.show)}</button>${CN.libs.map(l=>`<button class="crowi cf" data-ca="scan" data-s="${l.id}" data-fk="scan:${l.id}"${l.found?"":" disabled"}><span><b>${esc(l.name)}</b><i>${l.found?esc(l.hint||l.detail||"Encontrada"):"Não encontrada"}</i></span><em>${l.found?"Escanear":"—"}</em></button>`).join("")}`;
+ if(CN.sec===0)return`<h2 class="ph">Bibliotecas</h2><p class="pd">Encontre jogos já instalados no PC, ou adicione um jogo escolhendo o executável.</p><button class="crowi cf" data-sdw="start" data-fk="sd:create"><span><b>Criar cartão SD</b><i>Monte um cartucho com o jogo, a capa e a sinopse</i></span><em>Criar</em></button><button class="crowi cf" data-ca="addgame" data-fk="addgame"><span><b>Adicionar jogo do PC</b><i>Escolha o .exe; o nome e a capa vêm em seguida</i></span><em>Adicionar</em></button>${CN.libs.some(l=>l.id==="retrobat"&&l.found)?`<button class="crowi cf" data-ca="addrom" data-fk="addrom"><span><b>Adicionar ROM</b><i>Escolha o arquivo; o RetroBat cuida do emulador e do controle</i></span><em>Adicionar</em></button>`:""}<button class="crowi cf" data-ca="scan" data-s="all" data-fk="scan:all"><span><b>Escanear tudo</b><i>Steam, GOG, Epic e RetroBat · também os jogos da conta que não estão instalados</i></span><em>Escanear</em></button><button class="crowi cf" data-ca="ownsw" data-fk="ownsw"><span><b>Mostrar jogos não instalados</b><i>No fim da aba Jogos, com o botão Instalar</i></span>${sw(OWN.show)}</button>${CN.libs.map(l=>`<button class="crowi cf" data-ca="scan" data-s="${l.id}" data-fk="scan:${l.id}"${l.found?"":" disabled"}><span><b>${esc(l.name)}</b><i>${l.found?esc(l.hint||l.detail||"Encontrada"):"Não encontrada"}</i></span><em>${l.found?"Escanear":"—"}</em></button>`).join("")}`;
  if(CN.sec===1)return c?`<h2 class="ph">Scraper</h2><p class="pd">Busca capa, fundo, sinopse e nota online.</p><button class="crowi cf" data-ca="batch" data-fk="batch"><span><b>Completar biblioteca</b><i id="cprog">${CN.prog&&!CN.prog.finished?"Buscando… "+CN.prog.done+"/"+CN.prog.total:"Preenche o que falta em todos os jogos"}</i></span><em>Iniciar</em></button><button class="crowi cf" data-ca="tgl" data-k="auto_on_insert" data-fk="t:auto"><span><b>Buscar ao inserir um cartão SD novo</b></span>${sw(c.auto_on_insert)}</button><button class="crowi cf" data-ca="lang" data-fk="t:lang"><span><b>Idioma da sinopse</b></span><em>${c.language==="pt"?"Português":"Inglês"}</em></button>${c.providers.map(prow).join("")}`:"";
  if(CN.sec===2){const st=CN.rb,o=CN.rbo;if(!st)return"";if(!st.found)return`<h2 class="ph">Emulação</h2><p class="pd">O RetroBat roda os jogos de consoles antigos. Ele é gratuito: o NeoSD baixa o instalador oficial e abre para você. Se ele já estiver em outra pasta, indique no modo desktop, em Configurações → Emulação.</p>${cnRbsRow()}`;
   const lab=(g)=>{const c=(g.choices||[]).find(x=>x[0]===g.value);return c?c[1]:"Automático"};
