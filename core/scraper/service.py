@@ -267,7 +267,7 @@ class ScraperService:
             elif str(val).strip():
                 changes[key] = str(val).strip()
                 applied.append(labels[key])
-        safe, folder, cover_bytes = safe_name(g.get("name", game_id)), None, None
+        safe, folder, cover_bytes = safe_name(game_id), None, None
         folder = LIBRARY / safe
         for kind in ("cover", "hero", "icon"):
             url = (sel.get("art") or {}).get(kind)

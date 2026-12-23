@@ -526,16 +526,9 @@ class LibraryService:
             if not ok:
                 skipped += 1
                 continue
-            with gs.lock:
-                base, n = name, 2
-                while name in gs.catalog:
-                    name, n = f"{base} ({n})", n + 1
-            safe = safe_name(name)
             entry = {"name": name, "description": "", "icon": None, "launch_type": lt, "source": "local",
                      "store": it.get("store", ""), "store_id": it.get("store_id", ""),
-                     "install_path": it.get("install_path", ""),
-                     "cover": gs._adopt_art(it.get("cover_src"), safe, "cover"),
-                     "hero": gs._adopt_art(it.get("hero_src"), safe, "hero")}
+                     "install_path": it.get("install_path", "")}
             entry.update({k: "" for k in METADATA_KEYS})
             entry["size"] = it.get("size", "")
             if lt == "retrobat":
@@ -559,7 +552,11 @@ class LibraryService:
             else:
                 entry["exe_path"] = it["exe_path"]
             with gs.lock:
-                gs.catalog[name] = entry
+                key = gs.new_id(name)
+                for role in ("cover", "hero"):
+                    entry[role] = gs._adopt_art(it.get(role + "_src"), safe_name(key), role)
+                gs.catalog[key] = entry
+                it["catalog_id"] = key
             added += 1
         if added:
             from .store import save_json

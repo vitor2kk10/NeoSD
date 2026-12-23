@@ -1,4 +1,5 @@
 """Catálogo, emuladores, regras de 'jogo ativo', importação de cartucho/ROMs e lançamento."""
+import logging
 import ntpath
 import os
 import re
@@ -54,6 +55,16 @@ class GameService:
         self.catalog = load_json("catalog.json")
         self.emulators = load_json("emulators.json")
         LIBRARY.mkdir(exist_ok=True)
+
+    def new_id(self, title, folders=None):
+        """Sob self.lock. A chave identifica o cadastro e sua pasta, não o título exibido."""
+        if folders is None:
+            folders = {safe_name(key).casefold() for key in self.catalog}
+        key, i = title, 2
+        while key in self.catalog or safe_name(key).casefold() in folders:
+            key, i = f"{title} ({i})", i + 1
+        folders.add(safe_name(key).casefold())
+        return key
 
     # ---------- identificação do cartão ----------
     def source(self, game):
@@ -138,7 +149,7 @@ class GameService:
         return "Emulador ou ROM/ISO não encontrados." if game.get("launch_type") == "emulator" else "Executável não encontrado."
 
     # ---------- lançamento ----------
-    def launch(self, game_id):
+    def launch(self, game_id, started=None):
         with self.lock:
             game = self.catalog.get(game_id)
         if not game:
@@ -157,28 +168,41 @@ class GameService:
         paths = self._paths(game, mounted)
         if not paths:
             return False, self._why_inactive(game, mounted)
+
+        def notify(proc=None):
+            if started:
+                try:
+                    folder = game.get("install_path") or os.path.dirname(paths.get("exe", ""))
+                    if "rb" in paths:
+                        folder = str(Path(paths["rb"].root()) / "emulators")
+                    started(proc, folder)
+                except Exception:
+                    logging.getLogger("neosd").exception("ativar jogo")
+
         try:
             if "uri" in paths:
                 start = getattr(os, "startfile", None)
                 if start is None:
                     return False, "Abrir jogos de loja só funciona no Windows."
                 start(paths["uri"])
+                notify()
             elif "disc" in paths:
-                ok, msg = paths["disc"].launch(paths["system"], paths["drive"])
+                ok, msg = paths["disc"].launch(paths["system"], paths["drive"], started=notify)
                 if not ok:
                     return False, msg
             elif "rb" in paths:
                 ovr = {"emulator": game.get("rb_emulator", ""), "core": game.get("rb_core", "")}
-                ok, msg = paths["rb"].launch(game.get("rb_system", ""), paths["rom"], ovr, mode=game.get("rb_mode", ""))
+                ok, msg = paths["rb"].launch(game.get("rb_system", ""), paths["rom"], ovr,
+                                              mode=game.get("rb_mode", ""), started=notify)
                 if not ok:
                     return False, msg
             elif "emu" in paths:
                 emu = paths["emu"]
                 template = emu.get("args_template") or '"{rom}"'
                 args = shlex.split(template.format(rom=paths["rom"], core=emu.get("core", "")), posix=False)
-                subprocess.Popen([emu["executable"]] + args, cwd=os.path.dirname(emu["executable"]))
+                notify(subprocess.Popen([emu["executable"]] + args, cwd=os.path.dirname(emu["executable"])))
             else:
-                subprocess.Popen(paths["exe"], cwd=os.path.dirname(paths["exe"]))
+                notify(subprocess.Popen(paths["exe"], cwd=os.path.dirname(paths["exe"])))
             return True, ""
         except Exception as e:
             return False, f"Erro ao iniciar o jogo: {e}"
@@ -197,12 +221,8 @@ class GameService:
             old = self.catalog.get(name)
             legacy = (old and old.get("launch_type", "direct") == "direct" and self.source(old) == "sd"
                       and old.get("sd_serial") is None)
-            if old and not (match or moved or legacy):
-                name = f"{title} (SD)"
-                i = 2
-                while name in self.catalog:
-                    name = f"{title} (SD {i})"
-                    i += 1
+            if not (match or moved or legacy):
+                name = self.new_id(f"{title} (SD)" if old else title)
             return self._import_sd(cart, name, bool(moved))
 
     def _import_sd(self, cart, name, moved):
@@ -222,7 +242,7 @@ class GameService:
         with self.lock:
             is_new = name not in self.catalog
             if is_new:
-                entry = {"name": name, "exe_path": cart["exe"], "description": cart["description"],
+                entry = {"name": cart["name"], "exe_path": cart["exe"], "description": cart["description"],
                          "cover": local.get("cover"), "icon": local.get("icon"),
                          "source": "sd", "drive": cart["drive"], **identity}
                 entry.update({k: "" for k in METADATA_KEYS})
@@ -265,16 +285,15 @@ class GameService:
                         save_json("catalog.json", self.catalog)
                         return key, g.get("name", key), "joined", disc["n"]
             name = info.get("base") if disc["n"] and info.get("base") else info["name"]
-            if name in self.catalog:  # o mesmo nome já existe (ex.: a ISO do mesmo jogo no RetroBat)
-                name = f"{name} (disco)"
+            key = self.new_id(name)
             entry = {"name": name, "launch_type": "disc", "source": "disc", "description": "", "cover": None, "icon": None,
                      "disc_system": info["system"], "disc_serial": info["serial"], "disc_vserial": info["vserial"],
                      "disc_label": info["label"], "disc_base": info.get("base") or info["name"], "disc_set": [disc],
                      "platform": SYSTEMS.get(info["system"], "")}
             entry.update({k: "" for k in METADATA_KEYS if k not in entry})
-            self.catalog[name] = entry
+            self.catalog[key] = entry
             save_json("catalog.json", self.catalog)
-        return name, name, "new", disc["n"] or 1
+        return key, name, "new", disc["n"] or 1
 
     @staticmethod
     def _add_disc(g, ds, disc):
@@ -366,8 +385,7 @@ class GameService:
         with self.lock:
             if editing and original_id not in self.catalog:
                 return False, "Jogo não encontrado.", None
-            if name in self.catalog and name != original_id:
-                return False, "Já existe um jogo com esse nome.", None
+            game_id = original_id if editing else self.new_id(name)
             if launch == "uri":
                 if not uri:
                     return False, "Preencha o endereço de inicialização do jogo.", None
@@ -382,7 +400,7 @@ class GameService:
                 return False, "Selecione um executável válido.", None
 
             game = dict(self.catalog[original_id]) if editing else {}
-            safe = safe_name(name)
+            safe = safe_name(game_id)
             game.update(name=name, description=(form.get("description") or "").strip(),
                         source="disc" if launch == "disc" else "sd" if form.get("source") == "sd" else "local",
                         cover=self._adopt_art(form.get("cover"), safe, "cover"),
@@ -425,11 +443,9 @@ class GameService:
             elif game["source"] != "disc":
                 for k in ("drive", "sd_serial", "sd_name"):
                     game.pop(k, None)
-            if editing and name != original_id:
-                del self.catalog[original_id]
-            self.catalog[name] = game
+            self.catalog[game_id] = game
             save_json("catalog.json", self.catalog)
-        return True, "", name
+        return True, "", game_id
 
     def update_game(self, game_id, changes, remove=()):
         """Aplica um dicionário de mudanças a um jogo (usado pelo scraper)."""
@@ -511,7 +527,7 @@ class GameService:
             g = self.catalog.get(game_id)
             if g is None:
                 return False, "Jogo não encontrado."
-            safe = safe_name(g.get("name", game_id))
+            safe = safe_name(game_id)
         folder = LIBRARY / safe
         try:
             folder.mkdir(parents=True, exist_ok=True)
@@ -673,16 +689,15 @@ class GameService:
             return 0, len(items)
         mounted, added, skipped = self.mounted(), 0, 0
         with self.lock:
+            folders = {safe_name(key).casefold() for key in self.catalog}
             for it in items:
                 path = (it.get("path") or "").strip()
                 if not path or not os.path.isfile(path):
                     skipped += 1
                     continue
                 base = (it.get("name") or "").strip() or clean_rom_name(os.path.splitext(os.path.basename(path))[0])
-                name, n = base, 2
-                while name in self.catalog:
-                    name, n = f"{base} ({n})", n + 1
-                entry = {"name": name, "description": "", "cover": None, "icon": None, "launch_type": "emulator",
+                name = self.new_id(base, folders)
+                entry = {"name": base, "description": "", "cover": None, "icon": None, "launch_type": "emulator",
                          "emulator_id": emulator_id, "rom_path": path, "source": "local"}
                 entry.update({k: "" for k in METADATA_KEYS})
                 identity = sd_identity(path, mounted)
@@ -750,4 +765,4 @@ class GameService:
         with self.lock:
             items = list(self.catalog.items())
         mounted, names = self.mounted(), self._sys_names(items)
-        return [self.to_ui(k, g, mounted, names) for k, g in sorted(items, key=lambda kv: kv[0].casefold())]
+        return [self.to_ui(k, g, mounted, names) for k, g in sorted(items, key=lambda kv: (kv[1].get("name") or kv[0]).casefold())]

@@ -27,13 +27,15 @@ def _load_dll():
     return None
 
 
-def pressed_buttons(dll):
-    """Botões do primeiro controle conectado (0-3), ou None se não há nenhum."""
+def combo_slots(dll):
+    """Start e Back precisam estar pressionados no mesmo controle."""
+    active = set()
     for index in range(4):
         state = _State()
         if dll.XInputGetState(index, ctypes.byref(state)) == 0:
-            return state.Gamepad.wButtons
-    return None
+            if (state.Gamepad.wButtons & (START | BACK)) == (START | BACK):
+                active.add(index)
+    return active
 
 
 def watch_combo(on_combo):
@@ -42,13 +44,12 @@ def watch_combo(on_combo):
         return
 
     def loop():
-        was = False
+        was = set()
         while True:
             time.sleep(0.05)
-            buttons = pressed_buttons(dll)
-            both = buttons is not None and (buttons & START) and (buttons & BACK)
-            if both and not was:
+            active = combo_slots(dll)
+            if active - was:
                 on_combo()
-            was = bool(both)
+            was = active
 
     threading.Thread(target=loop, daemon=True).start()

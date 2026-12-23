@@ -1,4 +1,6 @@
 """Preferências do app: guia 'Primeiros passos' e opções do modo console/Windows."""
+import threading
+
 from .store import load_json, save_json
 
 FILE = "library/app_settings.json"
@@ -7,6 +9,7 @@ FILE = "library/app_settings.json"
 class AppSettings:
     def __init__(self):
         self.data = load_json(FILE)
+        self._lock = threading.Lock()
 
     @property
     def first_run(self):
@@ -19,5 +22,7 @@ class AppSettings:
         return self.data.get(key, default)
 
     def set(self, key, value):
-        self.data[key] = value
-        save_json(FILE, self.data)
+        with self._lock:
+            updated = {**self.data, key: value}
+            save_json(FILE, updated)
+            self.data = updated

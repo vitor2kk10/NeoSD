@@ -267,7 +267,7 @@ class DiscService:
             return [str(exe), "-fullscreen", "-batch", "--", "\\\\.\\" + letter] if exe else None
         return None
 
-    def launch(self, system, drive):
+    def launch(self, system, drive, started=None):
         cmd = self.command(system, drive)
         if not cmd:
             return False, ("Instale o DuckStation pelo RetroBat para jogar discos de PS1." if system == "psx" else
@@ -279,6 +279,8 @@ class DiscService:
             return False, f"Não consegui abrir o emulador: {e}"
         self._proc = proc
         try:
+            if started:
+                started(proc)
             self.on_launch(system, drive, proc)
         except Exception:
             log.exception("depois de abrir o disco")

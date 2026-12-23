@@ -464,7 +464,7 @@ class RetroBatService:
             cmd += ["-core", core]
         return cmd + ["-rom", str(rom)]
 
-    def launch(self, system_name, rom, override=None, popen=subprocess.Popen, mode=""):
+    def launch(self, system_name, rom, override=None, popen=subprocess.Popen, mode="", started=None):
         """mode: "" = igual ao sistema, "direct" = direto no emulador (configurações dele), "retrobat"."""
         if not self.root():
             return False, "RetroBat não encontrado. Indique a pasta em Configurações → Bibliotecas."
@@ -490,6 +490,8 @@ class RetroBatService:
         except OSError as e:
             return False, f"Não consegui abrir o emulatorLauncher: {e}"
         try:
+            if started:
+                started(proc)
             self.on_launch(system_name, rom, proc)  # ex.: acompanhar o RetroAchievements enquanto o jogo roda
         except Exception:
             log.exception("depois de abrir o jogo")

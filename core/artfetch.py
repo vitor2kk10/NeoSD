@@ -38,7 +38,7 @@ def fetch_all(games, http=None, notify=lambda: None):
                         continue
                     im = Image.open(io.BytesIO(r.content)).convert("RGB")
                     im.thumbnail(MAX[role], Image.LANCZOS)
-                    safe = safe_name(g.get("name", key))
+                    safe = safe_name(key)
                     d = LIBRARY / safe
                     d.mkdir(parents=True, exist_ok=True)
                     im.save(d / f"{role}.jpg", "JPEG", quality=88)

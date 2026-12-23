@@ -17,6 +17,8 @@ import threading
 import time
 from ctypes import wintypes
 
+from . import game_focus
+
 log = logging.getLogger("neosd.fullscreen")
 
 GWL_STYLE = -16
@@ -52,6 +54,9 @@ class FullscreenGuard:
         self.window, self.is_full, self.interval = window, is_full, interval
         self._u = None
         self.fixes = 0
+        self.stop_boot = threading.Event()
+        self.closed = threading.Event()
+        self.games = game_focus.GameFocus(self)
 
     def hwnd(self):
         try:
@@ -111,15 +116,48 @@ class FullscreenGuard:
         if u.IsIconic(hwnd):
             u.ShowWindow(hwnd, SW_RESTORE)
         self.fix("trazer para a frente")
-        u.SetForegroundWindow(hwnd)
+        focused = game_focus.activate(hwnd, pulse=True)
+        u.RedrawWindow(ctypes.c_void_p(hwnd), None, None, 0x0081)  # RDW_INVALIDATE | RDW_ALLCHILDREN
+        return focused
+
+    def boot_focus(self):
+        """O shell do Xbox pode voltar à frente após o evento shown. Só dispute a abertura."""
+        if os.name != "nt" or not self.is_full():
+            return
+
+        def recover():
+            for i, delay in enumerate((0, .35, .8, 1.6, 3, 5, 7)):
+                if self.stop_boot.wait(delay) or not self.is_full():
+                    return
+                try:
+                    hwnd = self.hwnd()
+                    if not hwnd:
+                        continue
+                    # O shell pode ainda cobrir a janela ativa durante a troca da tela de carregamento.
+                    if i and game_focus.gui.GetForegroundWindow() == hwnd:
+                        if i != 3:
+                            continue
+                    elif i and game_focus.foreground_app() not in game_focus.SHELL:
+                        return
+                    if self.stop_boot.is_set():
+                        return
+                    log.info("ativação do console %s: primeiro plano=%s", i + 1, self.front())
+                except Exception:
+                    log.exception("ativação inicial do modo console")
+        threading.Thread(target=recover, daemon=True, name="console-focus").start()
+
+    def close(self):
+        self.stop_boot.set()
+        self.games.cancel.set()
+        self.closed.set()
 
     def start(self):
         def loop():
             first = time.monotonic()
-            while True:
+            while not self.closed.is_set():
                 try:
                     self.fix("início" if time.monotonic() - first < 30 else "vigia")
                 except Exception:
                     log.exception("vigia da tela cheia")
-                time.sleep(self.interval)
+                self.closed.wait(self.interval)
         threading.Thread(target=loop, daemon=True, name="fullscreen-guard").start()

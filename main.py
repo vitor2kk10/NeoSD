@@ -51,12 +51,19 @@ class Api:
         self._emit = lambda fn, payload: None  # preenchido no main()
         self._window = None
         self._fullscreen = False
+        self._guard = None
 
     def get_games(self):
         return self._svc.list_ui()
 
     def launch_game(self, game_id):
-        ok, msg = self._svc.launch(game_id)
+        started = None
+        if self._guard and self._fullscreen:
+            try:
+                started = self._guard.games.prepare()
+            except Exception:
+                logging.getLogger("neosd").exception("preparar troca de janela")
+        ok, msg = self._svc.launch(game_id, started=started)
         return {"ok": ok, "msg": msg}
 
     # ---- adicionar / editar jogo ----
@@ -340,10 +347,8 @@ class Api:
                 "install_path": "", "launch_type": "retrobat", "launch_uri": "", "exe_path": "", "rom_path": path,
                 "rb_system": system, "rb_system_name": s["fullname"], "platform": s["fullname"], "size": "",
                 "cover_src": "", "hero_src": "", "rating": ""}
-        before = set(self._svc.catalog)
         added, _ = self._libs.import_items([item])
-        new = [k for k in self._svc.catalog if k not in before]
-        return {"ok": bool(added), "msg": "" if added else "Não consegui adicionar a ROM.", "id": new[0] if new else ""}
+        return {"ok": bool(added), "msg": "" if added else "Não consegui adicionar a ROM.", "id": item.get("catalog_id", "")}
 
     def retrobat_game_emus(self, game_id):
         g = self._svc.catalog.get(game_id) or {}
@@ -829,10 +834,13 @@ class Api:
         n = self._libs.refresh_owned()
         return {"ok": True, "changed": n}
 
+    def libraries_show_owned(self, value):
+        self._app.set("show_owned", bool(value))
+
     def get_app_state(self):
         sc = self._scraper
         rb = self._rb.root()
-        return {"first_run": self._app.first_run, "games": len(self._svc.catalog), "emulators": len(self._svc.emulators),
+        return {"show_owned": self._app.get("show_owned"), "first_run": self._app.first_run, "games": len(self._svc.catalog), "emulators": len(self._svc.emulators),
                 "scraper_ready": any(p.configured() for p in (sc.igdb, sc.ss, sc.sgdb)),
                 "console": bool(self._fullscreen), "retrobat": bool(rb), "rb_games": sum(1 for g in self._svc.catalog.values() if g.get("launch_type") == "retrobat")}
 
@@ -888,6 +896,9 @@ class Api:
 
     def set_fullscreen(self, value):
         if self._window and bool(value) != self._fullscreen:
+            if not value and self._guard:
+                self._guard.stop_boot.set()
+                self._guard.games.cancel.set()
             self._window.toggle_fullscreen()
             self._fullscreen = bool(value)
 
@@ -1042,13 +1053,14 @@ def main():
             js(window, 'toast("● game.exe/game.bat não encontrado no cartão",1)')
             return
         name, is_new = service.import_cartridge(cart)
-        games_changed(f"● Jogo adicionado: {name}" if is_new else f"● SD detectado: {drive.rstrip(chr(92) + '/')}")
+        games_changed(f"● Jogo adicionado: {cart['name']}" if is_new else f"● SD detectado: {drive.rstrip(chr(92) + '/')}")
         if is_new and scraper.cfg.get("auto_on_insert") and scraper.available():
             threading.Thread(target=auto_scrape, args=(name,), daemon=True).start()
 
-    def auto_scrape(name):  # cartão novo: busca capa/sinopse/ficha sozinho (só aplica se o acerto for inequívoco)
+    def auto_scrape(game_id):  # cartão novo: busca capa/sinopse/ficha sozinho (só aplica se o acerto for inequívoco)
         try:
-            r = scraper.auto(name)
+            name = service.catalog.get(game_id, {}).get("name", game_id)
+            r = scraper.auto(game_id)
         except ScraperError as e:
             return js(window, f"toast({json.dumps('Scraper: ' + str(e))},1)")
         msg = {"applied": f"● Dados de {name} completados", "review": f"● {name}: abra Buscar dados para escolher o jogo certo",
@@ -1109,16 +1121,20 @@ def main():
         js(window, f"sdTick({json.dumps(disk_info(drive) if drive else None)})")
 
     from core.fullscreen import FullscreenGuard
-    fsguard = FullscreenGuard(window, lambda: api._fullscreen)
+    fsguard = api._guard = FullscreenGuard(window, lambda: api._fullscreen)
+    window.events.closed += fsguard.close
+    if console_start:
+        window.events.shown += fsguard.boot_focus
 
     def on_combo():  # Start + Back (e 2ª execução, ex.: o AnyFSE abrindo o NeoSD de novo no modo Xbox)
         try:
+            fsguard.games.cancel.set()
             if api._fullscreen:
                 fsguard.front()  # window.restore() tirava a janela da tela cheia
             else:
                 window.restore()
-            window.on_top = True
-            window.on_top = False
+                window.on_top = True
+                window.on_top = False
         except Exception:
             pass
         js(window, "consoleWake()")
@@ -1139,7 +1155,8 @@ def main():
                             games_changed(f"● {added} jogo{'s' if added > 1 else ''} novo{'s' if added > 1 else ''} do RetroBat adicionado{'s' if added > 1 else ''}")
                             if scraper.cfg.get("auto_on_insert") and scraper.available():
                                 for it in new[:10]:
-                                    threading.Thread(target=auto_scrape, args=(it["name"],), daemon=True).start()
+                                    if it.get("catalog_id"):
+                                        threading.Thread(target=auto_scrape, args=(it["catalog_id"],), daemon=True).start()
             except Exception:
                 logging.getLogger("neosd").exception("verificação de ROMs novas")
             time.sleep(45)
@@ -1188,12 +1205,13 @@ def main():
         while True:
             time.sleep(0.7)
             w = instance.poll_wake()
-            if w:
+            if w and not fsguard.games.busy:
                 on_combo()
                 if w.get("console"):
                     js(window, "consoleBoot()")
 
     def boot():
+        fsguard.start()
         window.events.loaded.wait(15)
         if console_start:
             js(window, "consoleBoot()")  # kiosk: sem 'sair' acidental pelo B do controle
@@ -1207,7 +1225,6 @@ def main():
         threading.Timer(20, profiles.sync).start()  # troféus que entraram com o NeoSD fechado
         threading.Thread(target=store_watch, daemon=True, name="stores").start()
         dark_titlebar(window)
-        fsguard.start()
         SDMonitor(on_insert, on_remove, on_tick).start()
         DiscMonitor(on_disc_insert, on_disc_remove).start()
         watch_combo(on_combo)

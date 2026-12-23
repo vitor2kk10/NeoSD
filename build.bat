@@ -23,13 +23,19 @@ echo [1/5] Python encontrado: %PY%
 %PY% -c "import sys; print('Python', sys.version)" >> "%LOG%" 2>&1
 
 rem ---------- 2. ambiente isolado so para o build ----------
-if not exist ".venv-build\Scripts\python.exe" (
-  echo [2/5] Criando ambiente de build...
-  %PY% -m venv .venv-build >> "%LOG%" 2>&1 || goto :fail
-) else (
-  echo [2/5] Ambiente de build ja existe
+set "VENV=.venv-build"
+if exist ".venv-build\Scripts\python.exe" (
+  ".venv-build\Scripts\python.exe" -c "import sys; assert sys.version_info >= (3, 10)" >nul 2>&1
+  if errorlevel 1 set "VENV=build\venv-local"
 )
-set "VPY=.venv-build\Scripts\python.exe"
+set "VPY=%VENV%\Scripts\python.exe"
+"%VPY%" -c "import sys; assert sys.version_info >= (3, 10)" >nul 2>&1
+if errorlevel 1 (
+  echo [2/5] Criando ambiente de build em %VENV%...
+  %PY% -m venv "%VENV%" >> "%LOG%" 2>&1 || goto :fail
+) else (
+  echo [2/5] Ambiente de build encontrado em %VENV%
+)
 rem o cache do pip em %LOCALAPPDATA%\pip pode estar travado (antivirus ou criado como administrador): nao usa
 set "PIP_NO_CACHE_DIR=1"
 set "PIP_DISABLE_PIP_VERSION_CHECK=1"
@@ -137,8 +143,7 @@ echo BUILD FALHOU: dependencias>> "%LOG%"
 powershell -NoProfile -Command "Get-Content -Tail 25 '%LOG%'"
 echo.
 echo  *** Falha ao instalar as dependencias. ***
-echo  Se o erro for "Permission denied": feche o build, pause o antivirus por alguns minutos
-echo  (ou adicione esta pasta como excecao), apague a pasta .venv-build e rode o build.bat de novo.
+echo  Se o erro for "Permission denied", feche processos que usem %VENV% e confira as permissoes da pasta.
 echo  Evite rodar como administrador.
 pause
 exit /b 1

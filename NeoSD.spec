@@ -2,6 +2,7 @@
 # Receita do PyInstaller: gera dist\NeoSD\NeoSD.exe (pasta única, abre rápido e
 # é menos barrado por antivírus do que o modo "arquivo único").
 # Use pelo build.bat; para rodar à mão:  pyinstaller NeoSD.spec --noconfirm
+import os
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
@@ -27,6 +28,10 @@ VSVersionInfo(
 """, encoding="utf-8")
 
 datas = [(str(ROOT / "ui"), "ui"), (str(ROOT / "assets"), "assets"), (str(ROOT / "VERSION"), ".")]
+# Sons originais para testes. O canal estável continua sem esse pacote.
+if os.environ.get("NEOSD_CHANNEL") == "teste" and os.environ.get("NEOSD_NO_SFX") != "1":
+    datas += [(str(f), "assets/console-audio") for f in (ROOT / "SFX").glob("*")
+              if f.is_file() and f.suffix.lower() in {".mp3", ".wav", ".wma"}]
 datas += collect_data_files("webview")          # WebView2Loader.dll, scripts do pywebview
 hidden = collect_submodules("webview.platforms") + collect_submodules("core") + [
     "clr", "clr_loader", "win32api", "win32file", "win32con", "pywintypes", "winreg",

@@ -82,6 +82,8 @@ background:linear-gradient(180deg,#fff,#d9d4ff);box-shadow:0 10px 34px hsl(var(-
 .card:hover .cv{box-shadow:0 24px 50px hsl(var(--h1) 80% 40%/.6),0 0 0 2px rgba(255,255,255,.6) inset}
 .card.off .cv{filter:grayscale(.85) brightness(.6)}
 .card .t{margin-top:10px;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv .edition~small{visibility:hidden}
+.tag.edition{max-width:calc(100% - 20px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tag{position:absolute;top:10px;right:10px;z-index:2;padding:2px 9px;border-radius:999px;font-size:10px;font-weight:700;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);border:1px solid var(--line)}
 /* botão modo console */
 #cbtn{position:fixed;right:28px;bottom:26px;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 22px;border-radius:999px;font-weight:600;transition:.25s}
@@ -398,8 +400,14 @@ const H={a:265,b:220},near=(c,t)=>c+(((t-c+540)%360+360)%360-180);
 const hue=g=>{H.a=near(H.a,g.h[0]);H.b=near(H.b,g.h[1]);R.style.setProperty("--h1",H.a);R.style.setProperty("--h2",H.b)};
 const iaOf=g=>g&&g.img&&g.ia>.82?Math.min(g.ia,1.9):0;  // capa deitada (SNES, N64) ou quadrada (PS1): o cartão acompanha
 const landCls=g=>iaOf(g)?" land":"",landSty=g=>iaOf(g)?`;--ia:${iaOf(g)}`:"";
-const cover=(g,x="")=>`<div class="cv${g.img?" has":""}${landCls(g)}" style="--h1:${g.h[0]};--h2:${g.h[1]}${landSty(g)}">${g.img?(iaOf(g)?`<i class="cvb" style="background-image:url('${g.img}')"></i>`:"")+`<img src="${g.img}" alt="">`:""}${x}<small>${g.platform||"PC"}</small><h3>${g.n}</h3></div>`;
-const tag=g=>g.owned?`<span class="tag dl">⬇</span>`:g.s==="sd"?`<span class="tag">SD</span>`:g.s==="disc"?`<span class="tag">DISCO</span>`:"";
+const cover=(g,x="")=>`<div class="cv${g.img?" has":""}${landCls(g)}" style="--h1:${g.h[0]};--h2:${g.h[1]}${landSty(g)}">${g.img?(iaOf(g)?`<i class="cvb" style="background-image:url('${g.img}')"></i>`:"")+`<img src="${g.img}" alt="">`:""}${x}<small>${esc(g.platform||"PC")}</small><h3>${esc(g.n)}</h3></div>`;
+const titles=new Map();
+function countTitles(){
+ titles.clear();
+ for(const g of G){const n=g.n.toLowerCase();titles.set(n,(titles.get(n)||0)+1)}
+}
+const edition=g=>g.sysn||g.platform||"PC";
+const tag=g=>g.owned?`<span class="tag dl">⬇</span>`:g.s==="sd"?`<span class="tag">SD</span>`:g.s==="disc"?`<span class="tag">DISCO</span>`:titles.get(g.n.toLowerCase())>1?`<span class="tag edition">${esc(g.sys?g.sys.toUpperCase():SN[g.store]||edition(g))}</span>`:"";
 const STL={steam:"Steam",epic:"Epic Games",gog:"GOG Galaxy"},playLbl=(g,lbl)=>g.owned?"⬇&nbsp; Instalar":lbl;  // da conta, mas não instalado: o botão abre a loja
 const playCls=g=>act(g)||g.owned?"":" dis";
 // sons do modo console: tocados pelo Python (o navegador bloquearia áudio iniciado pelo controle)
@@ -407,7 +415,7 @@ const SFXST={intro:true};let SFXLOG=[];
 function sfx(k){const now=performance.now();if(sfx.last===k&&now-sfx.t<90)return;sfx.last=k;sfx.t=now;SFXLOG.push(k);if(SFXLOG.length>50)SFXLOG.shift();if(API())API().sfx_play(k)}
 function toast(t,warn){if(warn&&S.con)sfx("error");const e=$("#toast");e.textContent=t;e.style.color=warn?"var(--warn)":"var(--tx)";e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("on"),2600)}
 async function launch(g){if(!g)return;const a=API();if(a){const r=await a.launch_game(g.id);r.ok?toast(r.msg||"▶  Iniciando "+g.n+"…"):toast(r.msg,1);if(r.ok&&g.owned)OWN.wait=Date.now();return}g.owned?toast("Abrindo a "+(STL[g.store]||"loja")+" para instalar "+g.n+"…"):act(g)?toast("▶  Iniciando "+g.n+"…"):toast(g.s==="sd"?"Insira o cartão SD para jogar.":"Executável não encontrado.",1)}
-const badges=g=>`<div class="badges"><span class="bd">${g.s==="sd"?"SD Card":g.s==="disc"?"💿 Disco · "+esc(g.platform||""):(SN[g.store]||g.platform||"PC")}</span>${g.genre?`<span class="bd">${g.genre}</span>`:""}${g.rating!=null?`<span class="bd">★ ${Number(g.rating).toFixed(1)}</span>`:""}${g.owned?`<span class="bd warn">Não instalado · ${STL[g.store]||"loja"}</span>`:act(g)?`<span class="bd ok">Pronto para jogar</span>`:`<span class="bd warn">${g.s==="sd"?"Insira o cartão SD":"Indisponível"}</span>`}</div>`;
+const badges=g=>`<div class="badges"><span class="bd">${g.s==="sd"?"SD Card":g.s==="disc"?"💿 Disco · "+esc(g.platform||""):esc(g.sysn||SN[g.store]||edition(g))}</span>${g.genre?`<span class="bd">${g.genre}</span>`:""}${g.rating!=null?`<span class="bd">★ ${Number(g.rating).toFixed(1)}</span>`:""}${g.owned?`<span class="bd warn">Não instalado · ${STL[g.store]||"loja"}</span>`:act(g)?`<span class="bd ok">Pronto para jogar</span>`:`<span class="bd warn">${g.s==="sd"?"Insira o cartão SD":"Indisponível"}</span>`}</div>`;
 const OWN={show:(()=>{try{return localStorage.getItem("neosd_owned")!=="0"}catch(e){return true}})(),wait:0,last:0};
 addEventListener("focus",()=>{if(!API()||Date.now()-OWN.last<60000)return;OWN.last=Date.now();API().libraries_refresh().then(r=>{if(r&&r.changed)reload().then(()=>toast(r.changed+" jogo"+(r.changed===1?"":"s")+" instalado"+(r.changed===1?"":"s")+" ou desinstalado"+(r.changed===1?"":"s")+" pelas lojas"))})});
 /* grupos: PC e lojas primeiro, depois cada sistema do RetroBat (Ports, Wii U…) */
@@ -418,7 +426,7 @@ function groups(list){const m=new Map();list.forEach(g=>{const k=GK(g);if(!m.has
 S.fold=S.fold||new Set(["@owned"]);
 /* sistema aberto pela aba Emuladores: Detalhes mostra só os jogos dele */
 function sysOpen(k){S.sysf=k;const i=G.findIndex(g=>g.sys===k);if(i>=0)S.sel=i;S.fold.delete(k);tab("det");render()}
-function list(){const q=S.q.toLowerCase(),l=G.filter(g=>g.n.toLowerCase().includes(q)&&(!S.sysf||g.sys===S.sysf)&&(OWN.show||!g.owned||g===G[S.sel])),gs=groups(l),many=gs.length>1,selk=G[S.sel]?GK(G[S.sel]):"";
+function list(){const q=S.q.toLowerCase(),l=G.filter(g=>g.n.toLowerCase().includes(q)&&(!S.sysf||g.sys===S.sysf)&&(OWN.show||!g.owned)),gs=groups(l),many=gs.length>1,selk=G[S.sel]?GK(G[S.sel]):"";
  const sf=S.sysf?(G.find(g=>g.sys===S.sysf)||{}).sysn||S.sysf:"";
  $("#list").innerHTML=(sf?`<div class="sysf" style="--h1:${hash(S.sysf)}"><b>${esc(sf)}</b><button id="sysx">✕ Ver todos</button></div>`:"")+gs.map(gr=>{const fold=many&&!q&&S.fold.has(gr.k)&&gr.k!==selk;return(many?`<div class="lgh${fold?" fold":""}" data-g="${esc(gr.k)}"><i>▾</i><b>${esc(gr.n)}</b><span>${gr.items.length}</span></div>`:"")+(fold?"":gr.items.map(g=>{const i=G.indexOf(g);return `<div class="li${i===S.sel?" sel":""}${act(g)?"":" off"}" data-i="${i}" style="--h1:${g.h[0]};--h2:${g.h[1]}"><div class="ic">${g.ic?`<img src="${g.ic}" alt="">`:g.n[0]}</div><div style="min-width:0"><div class="nm">${g.n}</div><div class="sb">${g.s==="sd"?(act(g)?"SD · conectado":"SD · desconectado"):g.s==="disc"?(g.drive?"💿 "+(g.discs>1?"Disco "+g.disc_n+" no leitor ":"No leitor ")+esc(g.drive.replace(/\\$/,"")):g.discs>1?"💿 "+g.discs+" discos · fora do leitor":"💿 Disco fora do leitor"):g.owned?"⬇ Não instalado · "+(STL[g.store]||""):(g.platform||"PC")+(g.genre?" · "+g.genre:"")}</div></div></div>`}).join(""))}).join("");
  $("#list").querySelectorAll(".li").forEach(e=>e.onclick=()=>pick(+e.dataset.i));
@@ -431,13 +439,18 @@ function drawDetail(){const g=G[S.sel];
  $("#det").innerHTML='<div class="herobg" id="hb"></div>'+cover(g)+`<div class="info"><h1>${g.n}</h1>${badges(g)}<div class="acts"><button class="play${playCls(g)}" id="pl">${playLbl(g,act(g)?"▶&nbsp; Jogar":"Indisponível")}</button><button class="btn2" id="ed">Editar</button><button class="btn2" id="sc">Buscar dados</button>${g.lt==="retrobat"||g.lt==="disc"?`<button class="btn2" id="eck" title="Configurações do emulador deste jogo">⚙ Emulador</button>`:""}${g.lt==="disc"?`<button class="btn2" id="dsk" title="Nome, discos, capa e conquistas">💿 Disco${g.discs>1?`s (${g.discs})`:""}</button>`:""}</div>${hasAch(g)?'<div class="achs" id="achs"><span class="tro">🏆</span><span class="ai"><b>Conquistas</b><span>Lendo…</span></span></div>':""}
  <div class="meta"><div><span>Plataforma</span><b>${g.platform||"PC"}</b></div><div><span>Gênero</span><b>${g.genre||"—"}</b></div><div><span>Desenvolvedora</span><b>${g.dev}</b></div><div><span>Lançamento</span><b>${g.year}</b></div><div><span>Tamanho</span><b>${g.size}</b></div><div><span>Tempo de jogo</span><b>${g.time}</b></div></div>
  <p class="desc">${g.d}</p></div>`;$("#pl").onclick=()=>launch(g);$("#ed").onclick=()=>openForm(g.id);$("#sc").onclick=()=>scrapeOpen(g.id);if($("#dsk"))$("#dsk").onclick=()=>discSetup(g.id,1);if($("#eck"))$("#eck").onclick=()=>emuCfgOpen(g.sys,g.id);loadHero(g);if(hasAch(g))achSum(g)}
-function lib(){const no=G.filter(g=>g.owned).length;$("#lc").textContent=(G.length-no)+" jogos · "+G.filter(act).length+" prontos para jogar"+(no?" · "+no+" não instalados":"");
+function lib(){const no=G.filter(g=>g.owned).length;$("#lc").textContent=(G.length-no)+" jogos · "+G.filter(g=>!g.owned&&act(g)).length+" prontos para jogar"+(OWN.show&&no?" · "+no+(no===1?" não instalado":" não instalados"):"");
  const gs=groups(G.filter(g=>OWN.show||!g.owned)),many=gs.length>1;$("#grid").innerHTML=gs.map(gr=>(many?`<div class="ggh">${esc(gr.n)}<span>${gr.items.length} jogo${gr.items.length===1?"":"s"}</span></div>`:"")+gr.items.map(g=>{const i=G.indexOf(g);return`<div class="card${act(g)?"":" off"}" data-i="${i}" style="--h1:${g.h[0]};--h2:${g.h[1]}">${cover(g,tag(g))}<div class="t">${g.n}</div></div>`}).join("")).join("");
  $("#grid").querySelectorAll(".card").forEach(e=>{e.onclick=()=>{S.sel=+e.dataset.i;tab("det")};e.ondblclick=()=>launch(G[+e.dataset.i])});
  }
 function con(){cnRender()}
 function sd(){const on=S.sd,i=S.info||{};$("#sd").classList.toggle("in",on);$("#sdt").innerHTML=on?`<b>SD ${i.drive}</b> <span class="x">· ${i.free} livres</span>`:`Nenhum cartão`;$("#csd").textContent=on?"● SD conectado":"○ Sem SD";$(".bar").style.opacity=on?1:.3;$(".bar i").style.width=Math.round((on?i.used:0)*100)+"%"}
-function render(){sd();if(!G.length){list();lib();$("#det").innerHTML=`<div class="info"><h1>Nenhum jogo ainda</h1><p class="desc">Insira um cartão SD com o jogo, ou coloque um disco de PS1/PS2 no leitor, para ele aparecer aqui.</p><button class="play" id="add3" style="margin-top:22px">+ Adicionar jogo</button></div>`;$("#add3").onclick=()=>openForm();return}list();detail();lib();if(S.con)con()}
+function render(){sd();countTitles();
+ if(!OWN.show&&G[S.sel]?.owned){
+  S.sel=Math.max(0,G.findIndex(g=>!g.owned));clearTimeout(detail.t);
+  if(G[S.sel].owned){list();lib();$("#det").innerHTML='<div class="info"><h1>Nenhum jogo instalado</h1><p class="desc">Para ver os outros jogos, ative a opção em Configurações → Bibliotecas.</p></div>';if(S.con)con();return}
+ }
+ if(!G.length){list();lib();$("#det").innerHTML=`<div class="info"><h1>Nenhum jogo ainda</h1><p class="desc">Insira um cartão SD com o jogo, ou coloque um disco de PS1/PS2 no leitor, para ele aparecer aqui.</p><button class="play" id="add3" style="margin-top:22px">+ Adicionar jogo</button></div>`;$("#add3").onclick=()=>openForm();return}list();detail();lib();if(S.con)con()}
 function tab(t){S.tab=t;["det","lib","emu","set"].forEach(k=>{const b=$("#t-"+k);if(b)b.classList.toggle("on",t===k);$("#v-"+k).classList.toggle("on",t===k)});$("#gear").classList.toggle("on",t==="set");render();if(t==="emu")emuLoad();if(t==="set")setLoad()}
 function setCon(v){if(v&&!S.con&&SFXST.intro!==false)introPlay();if(v&&!S.con)FA().sfx_preload();S.con=v;document.body.classList.toggle("incon",v);if(API())API().set_fullscreen(v);$("#con").classList.toggle("on",v);$("#cbtn").style.display=v?"none":"flex";
  if(v){CN.tab=0;CN.esys="";CN.rbst=null;CN.rbem=null;FA().retrobat_status().then(r=>{CN.rbst=r;const was=CN.rbin;CN.rbin=!!r.in_games;if(was!==CN.rbin&&S.con&&CN.tab===0)cnGames()});S.ci=Math.max(0,Math.min(S.sel,G.length-1));CN.dlg=false;CN.osk=null;$("#cdlg").classList.remove("on");cnTab(CN.tab);cnBgLoad();CN.whoShown=0;profWhoMaybe()}else{CN.bgTok++;if(G[S.sel])hue(G[S.sel])}}
@@ -445,19 +458,40 @@ $("#t-det").onclick=()=>{if(S.sysf){S.sysf="";list()}tab("det")};$("#t-lib").onc
 $("#sd").onclick=()=>{if(API())return;S.sd=!S.sd;calc();render();toast(S.sd?"● SD detectado: H:":"● SD removido",!S.sd)};
 $("#q").oninput=e=>{S.q=e.target.value;list()};
 
-let prev={},rep={};
-function poll(){const p=[...(navigator.getGamepads?navigator.getGamepads():[])].find(x=>x);document.body.classList.toggle("pad",!!p);
- if(p){const b=i=>!!(p.buttons[i]&&p.buttons[i].pressed),ax=p.axes[0]||0,ay=p.axes[1]||0,now=performance.now(),
-  st={left:b(14)||ax<-.55,right:b(15)||ax>.55,up:b(12)||ay<-.55,down:b(13)||ay>.55,a:b(0),b:b(1),x:b(2),y:b(3),lb:b(4),rb:b(5),st:b(9)};
-  for(const k in st){if(!st[k]){delete rep[k];continue}const dir=k==="left"||k==="right"||k==="up"||k==="down";
-   if(!prev[k]){rep[k]=now+380;cnPress(k)}else if(dir&&now>=rep[k]){rep[k]=now+110;cnPress(k)}}
-  prev=st}
- requestAnimationFrame(poll)}
+const padStates=new Map();
+function readPads(pads,now){
+ const seen=new Set(),actions=new Set();
+ for(const p of pads){
+  if(!p||p.connected===false)continue;
+  seen.add(p.index);
+  const old=padStates.get(p.index),rep=old&&old.id===p.id?old.rep:{};
+  const b=i=>!!p.buttons[i]?.pressed,ax=p.axes[0]||0,ay=p.axes[1]||0;
+  const st={left:b(14)||ax<-.55,right:b(15)||ax>.55,up:b(12)||ay<-.55,down:b(13)||ay>.55,a:b(0),b:b(1),x:b(2),y:b(3),lb:b(4),rb:b(5),st:b(9)&&!b(8)};
+  for(const k in st){
+   if(!st[k]){delete rep[k];continue}
+   if(!(k in rep)){rep[k]=now+380;actions.add(k)}
+   else if(now>=rep[k]&&["left","right","up","down"].includes(k)){rep[k]=now+110;actions.add(k)}
+  }
+  padStates.set(p.index,{id:p.id,rep})
+ }
+ for(const i of padStates.keys())if(!seen.has(i))padStates.delete(i);
+ return actions
+}
+function poll(){
+ requestAnimationFrame(poll);
+ if(document.hidden)return;
+ const actions=readPads(navigator.getGamepads?.()||[],performance.now());
+ document.body.classList.toggle("pad",padStates.size>0);
+ if(document.hasFocus())for(const k of actions)cnPress(k)
+}
 const clk=()=>$("#tm").textContent=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 /* ===== Adicionar / editar jogo ===== */
 const MF=[["platform","Plataforma"],["genre","Gênero"],["developer","Desenvolvedora"],["release_date","Data de lançamento"],["size","Tamanho"],["playtime","Tempo de jogo"],["rating","Nota (0–10)"]];
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const F={id:null,d:{},emus:[],st:null,conf:false};
+function demoGameId(title){
+ let gid=title,i=2;while(G.some(g=>g.id===gid))gid=title+" ("+(i++)+")";return gid
+}
 const DEMO={ // só para a pré-visualização no navegador; no app quem responde é o Python
  async get_game_form(id){const g=(id&&G.find(x=>x.id===id))||{};return{form:{name:g.n||"",description:g.d||"",cover:"",icon:"",cover_preview:g.img||"",icon_preview:g.ic||"",launch_type:"direct",exe_path:id?"C:/Jogos/"+g.n+"/game.exe":"",emulator_id:"pcsx2",rom_path:"",source:g.s==="sd"?"sd":"local",platform:g.platform||"PC",genre:g.genre||"",developer:g.dev||"",release_date:g.year||"",size:g.size||"",playtime:g.time||"",rating:g.rating!=null?String(g.rating):""},emulators:[{id:"pcsx2",name:"PCSX2"}]}},
  async pick_file(){toast("O seletor de arquivos funciona no app (janela do launcher).",1);return null},
@@ -478,9 +512,9 @@ const DEMO={ // só para a pré-visualização no navegador; no app quem respond
  async emu_config(sys,gid){const g=gid&&G.find(x=>x.id===gid);const sec=JSON.parse(JSON.stringify(DECF));if(g)sec.forEach(x=>x.items.forEach(o=>{o.inherited=o.value;o.value=""}));return{ok:true,system:"ps2",fullname:"Sony PlayStation 2",game:gid||"",game_name:g?g.n:"",disc:!!(g&&g.lt==="disc"),emulator:"pcsx2",core:"pcsx2",emu_label:"PCSX2",installed:true,direct_ok:true,sys_direct:!!DAPP.ps2direct,mode:g?(DAPP["m_"+gid]||""):(DAPP.ps2direct?"direct":"retrobat"),emu_choices:[["","Automático (padrão do RetroBat)"],["pcsx2/pcsx2","pcsx2 · pcsx2"],["libretro/pcsx2","libretro · pcsx2"]],emu_value:"",sections:sec,changed:g?0:1}},
  async emu_config_set(sys,gid,k,v){if(k==="@mode"){if(gid)DAPP["m_"+gid]=v;else DAPP.ps2direct=v==="direct"}return{ok:true}},async emu_config_reset(){return{ok:true}},async emu_open_gui(){return{ok:true}},
  async detect_sd(){return{ok:true,drive:"H:\\",form:{name:"Jogo do Cartão",description:"Sinopse lida do sinopse.txt do cartão.",exe_path:"H:\\game.exe"}}},
- async save_game(f,id){const key=(f.name||"").trim();if(!key)return{ok:false,msg:"Preencha o nome do jogo."};if(G.some(g=>g.n===key&&g.id!==id))return{ok:false,msg:"Já existe um jogo com esse nome."};
-  const o=G.find(g=>g.id===id)||{},hh=(key.length*47)%360,n={...o,id:key,n:key,d:f.description,genre:f.genre,dev:f.developer||"—",year:f.release_date||"—",size:f.size||"—",time:f.playtime||"—",platform:f.platform||"PC",rating:(f.rating===""||f.rating==null)?(o.rating??null):parseFloat(String(f.rating).replace(",",".")),s:f.source==="sd"?"sd":"l",h:o.h||[hh,(hh+40)%360],img:f.cover_preview||o.img,ic:f.icon_preview||o.ic};
-  id?G[G.findIndex(g=>g.id===id)]=n:G.push(n);calc();return{ok:true,id:key}},
+ async save_game(f,id){const key=(f.name||"").trim();if(!key)return{ok:false,msg:"Preencha o nome do jogo."};const gid=id||demoGameId(key);
+  const o=G.find(g=>g.id===id)||{},hh=(key.length*47)%360,n={...o,id:gid,n:key,d:f.description,genre:f.genre,dev:f.developer||"—",year:f.release_date||"—",size:f.size||"—",time:f.playtime||"—",platform:f.platform||"PC",rating:(f.rating===""||f.rating==null)?(o.rating??null):parseFloat(String(f.rating).replace(",",".")),s:f.source==="sd"?"sd":"l",h:o.h||[hh,(hh+40)%360],img:f.cover_preview||o.img,ic:f.icon_preview||o.ic};
+  id?G[G.findIndex(g=>g.id===id)]=n:G.push(n);calc();return{ok:true,id:gid}},
  async delete_game(id){G=G.filter(g=>g.id!==id);return{ok:true}}};
 const INAPP=!!(window.chrome&&window.chrome.webview)||!!window.pywebview; // dentro do NeoSD (WebView2), não na prévia do navegador
 const READY=new Promise(r=>{if(API())r();else addEventListener("pywebviewready",()=>r(),{once:true})});
@@ -512,7 +546,7 @@ $("#mod").addEventListener("click",async e=>{const t=e.target.closest("button");
  else if(t.id==="fcancel")closeForm();
  else if(t.id==="fdel"){F.conf=true;formUI()}else if(t.id==="fno"){F.conf=false;formUI()}
  else if(t.id==="fyes"){await a.delete_game(F.id);closeForm();await reload();toast("Jogo removido")}
- else if(t.id==="fsave"){const{cover_preview,icon_preview,...f}=F.d,r=await a.save_game(f,F.id);if(!r.ok){$("#ferr").textContent=r.msg;return}closeForm();await reload(r.id);toast(F.id?"Alterações salvas":"Jogo adicionado: "+r.id)}});
+ else if(t.id==="fsave"){const{cover_preview,icon_preview,...f}=F.d,r=await a.save_game(f,F.id);if(!r.ok){$("#ferr").textContent=r.msg;return}closeForm();await reload(r.id);toast(F.id?"Alterações salvas":"Jogo adicionado: "+f.name)}});
 $("#add").onclick=()=>openForm();$("#add2").onclick=()=>openForm();
 addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#mod").classList.contains("on"))$("#dlg .sdkit")?sdBack():closeForm()});
 /* ===== Emuladores + ROMs ===== */
@@ -528,7 +562,7 @@ Object.assign(DEMO,{ // pré-visualização no navegador; no app quem responde �
   const o=DE.find(e=>e.id===id),d={...f,name:n,args_template:f.args_template||'"{rom}"',found:true,games:o?o.games:0,id:id||n.toLowerCase().replace(/\W+/g,"_")};o?Object.assign(o,d):DE.push(d);return{ok:true,id:d.id}},
  async delete_emulator(id){DE.splice(DE.findIndex(e=>e.id===id),1);return{ok:true}},
  async pick_roms(){return DROMS()},async scan_roms_folder(){return DROMS()},
- async import_roms(eid,items){const e=DE.find(x=>x.id===eid);items.forEach(i=>{const hh=(i.name.length*53)%360;G.push({id:i.name,n:i.name,d:"",genre:"",dev:"—",year:"—",size:"—",time:"—",platform:e?e.name:"PC",s:"l",h:[hh,(hh+40)%360],emu:eid})});calc();return{ok:true,added:items.length,skipped:0}}});
+ async import_roms(eid,items){const e=DE.find(x=>x.id===eid);items.forEach(i=>{const hh=(i.name.length*53)%360;G.push({id:demoGameId(i.name),n:i.name,d:"",genre:"",dev:"—",year:"—",size:"—",time:"—",platform:e?e.name:"PC",s:"l",h:[hh,(hh+40)%360],emu:eid})});calc();return{ok:true,added:items.length,skipped:0}}});
 async function emuLoad(){const a=FA();[EM,EMR]=await Promise.all([a.get_emulators(),a.retrobat_status()]);emuUI()}
 let EMR={found:false},EMRL=null,EMSYS="";
 function rbSection(){if(!EMR.found)return`<div class="lh"><div><h2>Sistemas</h2><p>Instale o RetroBat (retrobat.org) e indique a pasta para jogar consoles com configuração automática de emulador e controle.</p></div><button class="btn2 pri" data-rbe="root">Indicar pasta do RetroBat…</button></div>`;
@@ -691,8 +725,9 @@ Object.assign(DEMO,{ // pré-visualização no navegador; no app quem responde �
  async libraries_status(){return[{id:"steam",name:"Steam",found:true,detail:"C:\\Program Files (x86)\\Steam",hint:"2 biblioteca(s)"},{id:"gog",name:"GOG",found:true,detail:"Registro do Windows",hint:"3 item(ns) registrado(s)"},{id:"epic",name:"Epic Games",found:false,detail:"",hint:""},{id:"retrobat",name:"RetroBat",found:true,detail:"C:\\Users\\voce\\Desktop\\RetroBat",hint:"22 jogo(s) em 3 sistema(s)"}]},
  async libraries_scan(st){return{items:DLIB.filter(i=>st==="all"||i.store===st).map(i=>({...i}))}},
  async libraries_scan_folder(){return{items:DFOLD.map(i=>({...i}))}},
- async libraries_import(items){items.forEach(i=>{const hh=(i.name.length*41)%360;G.push({id:i.name,n:i.name,d:"",genre:"",dev:"—",year:"—",size:i.size||"—",time:"—",platform:"PC",store:i.store==="folder"?"":i.store,s:"l",h:[hh,(hh+40)%360],rating:null})});calc();return{ok:true,added:items.length,skipped:0}},
- async get_app_state(){return{first_run:DAPP.first_run,games:G.length,emulators:DE.length,retrobat:DRB.found,rb_games:G.filter(g=>g.lt==="retrobat").length,scraper_ready:DS.providers.some(p=>p.id!=="steam"&&p.configured)}},
+ async libraries_import(items){items.forEach(i=>{const hh=(i.name.length*41)%360;G.push({id:demoGameId(i.name),n:i.name,d:"",genre:"",dev:"—",year:"—",size:i.size||"—",time:"—",platform:"PC",store:i.store==="folder"?"":i.store,s:"l",h:[hh,(hh+40)%360],rating:null})});calc();return{ok:true,added:items.length,skipped:0}},
+ async libraries_show_owned(v){DAPP.show_owned=v},
+ async get_app_state(){return{show_owned:DAPP.show_owned,first_run:DAPP.first_run,games:G.length,emulators:DE.length,retrobat:DRB.found,rb_games:G.filter(g=>g.lt==="retrobat").length,scraper_ready:DS.providers.some(p=>p.id!=="steam"&&p.configured)}},
  async finish_onboarding(){DAPP.first_run=false;return{ok:true}}});
 /* --- Configurações --- */
 function setNav(){const it=(k,n)=>`<button class="si${SET.sec===k?" on":""}" data-sec="${k}">${n}</button>`;$("#setnav").innerHTML=it("lib","Bibliotecas")+it("apps","Apps")+it("scr","Scraper")+it("emu","Emulação")+it("look","Aparência")+it("net","Rede")+it("sys","Modo Xbox")+it("about","Sobre")+`<span style="flex:1"></span><button class="si" id="gsopen">Primeiros passos</button>`}
@@ -794,7 +829,22 @@ function libsUI(){if(SET.sec!=="lib"||S.tab!=="set")return;
  ${SET.libs.map(l=>`<div class="ecard"><div class="ei"><b>${esc(l.name)}</b>${l.detail?`<span class="mono">${esc(l.detail)}</span>`:""}<div class="badges" style="margin:10px 0 0"><span class="bd ${l.found?"ok":"warn"}">${l.found?"Encontrada":"Não encontrada"}</span>${l.hint?`<span class="bd">${esc(l.hint)}</span>`:""}</div></div><div class="ea">${l.id==="retrobat"?`${l.found||(RBS&&RBS.busy)?"":`<button class="btn2 pri" data-rb="get">Baixar e instalar</button>`}<button class="btn2" data-rb="root">${l.found?"Trocar pasta…":"Escolher pasta…"}</button>${l.found?`<button class="btn2" data-rb="rom">Adicionar ROM</button>`:""}`:""}<button class="btn2" data-lscan="${l.id}"${l.found?"":" disabled"}>Escanear</button></div></div>`).join("")}
  <div class="ecard"><div class="ei"><b>Pasta personalizada</b><p class="s" style="margin:4px 0 0;max-width:560px">Para jogos de outras lojas (EA, Ubisoft, GOG offline…) ou fora de qualquer loja. Escolha uma pasta como D:\\Jogos: cada subpasta vira um jogo e o executável é detectado sozinho.</p></div><div class="ea"><button class="btn2" id="lfold">Escolher pasta…</button></div></div></div>`}
 $("#setc").addEventListener("change",e=>{if(e.target.id==="lown")ownSet(e.target.checked);if(e.target.dataset.cbeta){const id=e.target.dataset.cbeta;FA().companion_set(id,"beta",e.target.checked).then(()=>{if(COMP[id])COMP[id].beta=e.target.checked;FA().companion_check(id)})}});
-function ownSet(v){OWN.show=v;try{localStorage.setItem("neosd_owned",v?"1":"0")}catch(e){}render();if(S.con&&CN.tab===0)cnGames()}
+function ownSave(v){
+ OWN.saving=(OWN.saving||Promise.resolve()).then(()=>FA().libraries_show_owned(v)).catch(()=>toast("Não foi possível salvar a preferência da biblioteca.",1))
+}
+function ownSet(v){
+ OWN.show=v;ownSave(v);
+ try{localStorage.setItem("neosd_owned",v?"1":"0")}catch(e){}
+ render()
+}
+async function loadPreferences(){
+ const st=await FA().get_app_state();
+ if(!OWN.saving){
+  if(typeof st.show_owned==="boolean")OWN.show=st.show_owned;
+  else if(!OWN.show)ownSave(false)
+ }
+ if(st.console&&!S.con)window.consoleBoot()
+}
 $("#setc").addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;if(t.dataset.upd){updAct(t.dataset.upd);return}if(t.id==="rasave"){raSave();return}if(t.id==="rakey"){FA().open_page("ra_settings");return}if(t.dataset.rb==="get")rbsStart();else if(t.dataset.rb==="cancel")rbsCancel();else if(t.dataset.rb==="root")rbRoot();else if(t.dataset.rb==="rom")rbAddRom();else if(t.id==="lall")libScan("all");else if(t.id==="lfold")libScan("folder");else if(t.dataset.lscan)libScan(t.dataset.lscan)});
 async function libScan(mode){const a=FA();LB.items=[];LB.busy="Procurando jogos (instalados e da sua conta)…";libUI();$("#mod").classList.add("on");
  const r=await(mode==="folder"?a.libraries_scan_folder():a.libraries_scan(mode));LB.busy="";
@@ -1259,7 +1309,8 @@ function cnBgSet(css,aspect){const ls=[$("#bg1"),$("#bg2")],cur=ls.find(l=>l.cla
  nxt.dataset.a=aspect||0;bgFit(nxt);nxt.style.backgroundImage=css;nxt.classList.add("on");if(cur)cur.classList.remove("on")}
 /* aba Jogos */
 const cvis=g=>CN.tab===3&&CN.esys?g.sys===CN.esys:(CN.rbin||!g.sys),CV=()=>{const v=G.map((g,i)=>cvis(g)?i:-1).filter(i=>i>=0);return[...v.filter(i=>!G[i].owned),...(OWN.show?v.filter(i=>G[i].owned):[])]};
-function cnGames(){const m=$("#cmain"),vis=CV();
+function cnGames(){const m=$("#cmain"),vis=CV();if(!vis.length)S.ci=-1;
+ if(!vis.length&&!OWN.show&&G.some(g=>cvis(g)&&g.owned)){m.innerHTML='<div class="hero"><h1>Nenhum jogo instalado</h1><p>Para ver os outros jogos, ative a opção em Configurações → Bibliotecas.</p></div>';cnBg(null);return}
  if(G.length&&!vis.length){m.innerHTML=`<div class="hero"><h1>Seus jogos de console estão na aba Emuladores</h1><p>Aperte RB para ver os sistemas. Para mostrar os jogos de emulador também aqui, vá em Configurações → Emulação.</p></div>`;cnBg(null);return}
  if(!G.length){m.innerHTML=`<div class="hero"><h1>Nenhum jogo ainda</h1><p>Aperte Y para adicionar um jogo do PC, ou escaneie suas bibliotecas em Configurações.</p></div>`;cnBg(null);return}
  if(!vis.includes(S.ci))S.ci=vis[0];
@@ -1726,7 +1777,7 @@ window.discIn=p=>{if(p.running)return;let n=0;const go=()=>{const i=G.findIndex(
   if(g.sys&&!CN.rbin){if(CN.tab!==3)cnTab(3);if(CN.esys!==g.sys)cnSysEnter(g.sys);S.ci=i;cnSel()}  // disco de PS2 abre em Emuladores → PS2
   else{if(CN.tab!==0)cnTab(0);S.ci=i;cnSel()}}
  else if(S.tab==="det"){if(S.sysf&&S.sysf!==g.sys){S.sysf="";render()}pick(i)}};setTimeout(go,150)};window.sdTick=i=>{S.sd=!!i;if(i)S.info=i;sd()};window.consoleWake=()=>{if(!S.con)setCon(true)};
-addEventListener("pywebviewready",()=>load().then(wizardCheck));
+READY.then(loadPreferences).catch(()=>toast("Não foi possível ler as preferências.",1)).then(()=>load()).then(wizardCheck);
 if(!API()&&!INAPP){setTimeout(wizardCheck,500);profLoad()} // só na prévia do navegador
 addEventListener("pywebviewready",()=>{profLoad();FA().update_status().then(st=>{UPD=st});FA().retrobat_setup_status().then(st=>{RBS=st;rbsPill()});FA().sfx_status().then(st=>Object.assign(SFXST,st))});
 </script>
